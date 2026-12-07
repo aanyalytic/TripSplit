@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account metadata and onboarding flags.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "demoSeeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Collaborative multi-stop trip with base currency, status, and authorized member UIDs.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "baseCurrency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "closed"]
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of authenticated Firebase UIDs permitted to access the trip (max 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "origin",
+        "destination",
+        "startDate",
+        "endDate",
+        "baseCurrency",
+        "status",
+        "joinCode",
+        "ownerId",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TripInvite": {
+      "title": "TripInvite",
+      "description": "Shareable join-code lookup document mapping a join code to a trip ID without exposing PII.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tripName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "baseCurrency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tripId",
+        "tripName",
+        "origin",
+        "destination",
+        "baseCurrency",
+        "ownerId",
+        "active",
+        "createdAt"
+      ]
+    },
+    "TripMember": {
+      "title": "TripMember",
+      "description": "Participant profile in a trip with role, gender, join/leave timestamps, and upfront estimator preferences.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member"]
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["female", "male", "non-binary", "prefer-not-to-say"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "leftAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "linkedUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "luxuryTier": {
+          "type": "string",
+          "enum": ["budget", "standard", "luxury"]
+        },
+        "foodPreference": {
+          "type": "string",
+          "enum": ["veg", "non-veg", "vegan", "jain"]
+        },
+        "extraCost": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tripId",
+        "name",
+        "role",
+        "gender",
+        "joinedAt",
+        "leftAt",
+        "isActive",
+        "linkedUid",
+        "luxuryTier",
+        "foodPreference",
+        "extraCost",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TripStop": {
+      "title": "TripStop",
+      "description": "Ordered route stop with travel mode, arrival/departure date-times, stay duration, and notes.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "order": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "stopType": {
+          "type": "string",
+          "enum": ["origin", "destination", "hotel", "sightseeing", "washroom", "restaurant", "custom"]
+        },
+        "travelMode": {
+          "type": "string",
+          "enum": ["car", "cab", "bus", "train", "flight", "bike", "walking"]
+        },
+        "arrivalTime": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "departureTime": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "stayDurationMinutes": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tripId",
+        "order",
+        "name",
+        "location",
+        "stopType",
+        "travelMode",
+        "arrivalTime",
+        "departureTime",
+        "stayDurationMinutes",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TripExpense": {
+      "title": "TripExpense",
+      "description": "Shared or upfront trip expense with deterministic split allocations.",
+      "type": "object",
+      "properties": {
+        "tripId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "amountInBase": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["stay", "food", "transport", "activities", "shopping", "other"]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "paidByMemberId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "splitType": {
+          "type": "string",
+          "enum": ["equal", "exact", "percentage"]
+        },
+        "isUpfront": {
+          "type": "boolean"
+        },
+        "includedMemberIds": {
+          "type": "array",
+          "description": "Bounded list of member IDs participating in this expense (max 50)."
+        },
+        "splits": {
+          "type": "array",
+          "description": "Bounded list of deterministic split entries {memberId, amount, percentage} (max 50)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tripId",
+        "title",
+        "amount",
+        "currency",
+        "amountInBase",
+        "category",
+        "date",
+        "paidByMemberId",
+        "splitType",
+        "isUpfront",
+        "includedMemberIds",
+        "splits",
+        "notes",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and onboarding seed tracking."
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Top-level collaborative trips."
+    },
+    "/tripInvites/{joinCode}": {
+      "schema": { "$ref": "#/entities/TripInvite" },
+      "description": "Join code lookup index for joining active trips."
+    },
+    "/trips/{tripId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/TripMember" },
+      "description": "Trip members with role, gender, join/leave timestamps, and upfront estimator settings."
+    },
+    "/trips/{tripId}/stops/{stopId}": {
+      "schema": { "$ref": "#/entities/TripStop" },
+      "description": "Multi-stop itinerary stops for a trip."
+    },
+    "/trips/{tripId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/TripExpense" },
+      "description": "Tracked expenses and deterministic splits for a trip."
+    }
+  }
+}
