@@ -4,7 +4,7 @@
 
 Instead of scattering routes across chat threads and calculating debts manually in spreadsheets, groups can plan multi-stop journeys with per-leg travel modes, collaborate as members join mid-trip or leave early, track shared and upfront expenses in multiple currencies, and close the trip to generate charts and a minimum-transaction settlement plan.
 
-> **Instant Evaluator Access**: The app opens immediately into a working **Guest Sandbox** pre-loaded with the **Rajasthan Heritage Circuit** demo trip (persisted across browser refreshes via `localStorage`), and supports **Google Sign-In + Cloud Firestore** for real-time multi-user collaboration via shareable `?join=CODE` links.
+> **Instant Evaluator Access**: The app opens on a dedicated **"Say hello to trips, with TripSplit"** welcome page where you can create a new trip immediately or explore the pre-loaded **Rajasthan Heritage Circuit** demo and any saved trips in the side panel (persisted in `localStorage` in **Guest Sandbox**, with **Google Sign-In + Cloud Firestore** for real-time multi-user collaboration via shareable `?join=CODE` links). Click **`TripSplit`** in the top-left corner at any time inside a trip to return to the opening page.
 
 ---
 
@@ -63,43 +63,48 @@ Instead of scattering routes across chat threads and calculating debts manually 
 
 All extra features listed below are live in the deployed application and require **zero external API keys**:
 
-1. **Keyless Interactive OpenStreetMap Route Map (`OsmRouteMapPanel`)**
+1. **"Say hello to trips, with TripSplit" Opening Page, Saved Trips Sidebar & Quick Home Return (`OpeningPage` & `TripsSidebar`)**
+   - **Dedicated Welcome & Direct New-Trip Flow**: Every visit opens on a clean opening screen featuring custom scenic travel artwork and an inline **Start a New Trip** form (admin profile, verified worldwide origin & destination, dates, and base currency) that launches directly into the newly created trip without redirecting to an older trip.
+   - **Persistent Saved Trips Side Panel & Trip Removal**: Past and ongoing trips stay neatly listed on the side—both on the opening page and inside the workspace via a collapsible desktop sidebar (and mobile drawer)—allowing you to explore any old trip again or permanently **Remove** it at any time (with inline confirmation, deleting both local sandbox data and Cloud Firestore trip records/subcollections).
+   - **One-Click Return to the First Screen**: If you clicked into a saved trip to explore—or created a new trip and want to head back to the opening screen to re-explore or start fresh—just click **`TripSplit`** in the **top-left corner** of the app (or click **Opening Page** / **Plan New Trip** in the sidebar).
+
+2. **Keyless Interactive OpenStreetMap Route Map (`OsmRouteMapPanel`)**
    - Renders numbered clickable stop pins (`01`, `02`, ...) on an interactive OpenStreetMap canvas using **Leaflet**.
    - Fetches real road polylines and per-leg distance/duration badges (`km` / time) via **OSRM** for driving legs (`car`, `cab`, `bus`, `bike`, `walking`) and renders clean dashed geodesic lines for `flight` and `train` legs.
    - Includes **Fit Route** controls, **Focus pin** actions from stop cards, interactive hover tooltips, and resilient Haversine fallback when road routing is unavailable.
 
-2. **Verified Worldwide Location Autocomplete (`LocationAutocompleteInput`)**
+3. **Verified Worldwide Location Autocomplete (`LocationAutocompleteInput`)**
    - Replaces arbitrary free-text places with a live debounced worldwide location picker backed by **Photon (OpenStreetMap)** with **Open-Meteo Geocoding** fallback.
    - Enforces verified place selection when creating trips, editing the final destination, or adding/editing route stops—preventing invalid or gibberish locations from breaking maps, weather, or regional benchmarks.
 
-3. **Location-, Path- & Travel-Mode-Adjusted Upfront Budget Estimator (`estimator.ts`)**
+4. **Location-, Path- & Travel-Mode-Adjusted Upfront Budget Estimator (`estimator.ts`)**
    - Estimates each traveler's expected pre-trip stay and dining costs **before** spending begins, without forcing transport guesswork.
    - Dynamically weights regional cost-of-travel benchmarks across all route stops (plus dining-halt adjustments and leg travel modes), prorated by each traveler's active stay window (`nights` / `days`), **Stay Tier** (`budget`, `standard`, `luxury`), **Food Preference** (`veg`, `non-veg`, `vegan`, `jain`), and individual **Extra Cost** allocations.
 
-4. **Percentage Split Mode (in addition to Equal & Exact)**
+5. **Percentage Split Mode (in addition to Equal & Exact)**
    - Users can split any expense by custom percentages (e.g., `30% / 30% / 40%`), validated to `100%` and allocated using **Hamilton's Largest Remainder Method** in integer minor units so shares always sum strictly to the bill total.
 
-5. **39-Currency Multi-Currency Expense Entry & Live Display Conversion (`currency.ts`)**
+6. **39-Currency Multi-Currency Expense Entry & Live Display Conversion (`currency.ts`)**
    - Log any expense in **39 world currencies** (including `INR`, `USD`, `EUR`, `GBP`, `JPY`, `AED`, `SGD`, `THB`, `CHF`, `KWD`, etc. with currency-accurate minor-unit precision: `0`, `2`, or `3` decimals).
    - Automatically converts expenses into the trip's base currency and lets users switch the **Display Currency** live across the workspace via `open.er-api.com` (with a built-in deterministic fallback FX table if offline).
 
-6. **Keyless 16-Day Stop-Matched Weather Forecast (`TripWeatherLoader` & `TripWeatherForecast`)**
+7. **Keyless 16-Day Stop-Matched Weather Forecast (`TripWeatherLoader` & `TripWeatherForecast`)**
    - Matches each trip day (`Day 1..N`) to the scheduled stop location for that date and fetches up to **16 days** of daily forecasts via **Open-Meteo** (`°C` / `°F` toggle, weather codes, min/max temperature, precipitation probability, wind speed, UV index, and concise travel advisories).
 
-7. **Weather-Adaptive App-Wide Color Palette (`weatherTheme.ts`)**
+8. **Weather-Adaptive App-Wide Color Palette (`weatherTheme.ts`)**
    - Subtly adapts ambient surface washes, glass header/toolbar tints, hero card glows, and accent tokens (*Sunlit Sandstone*, *Coastal Aqua*, *Alpine Sky*, *Cozy Slate & Amber*, or *Verdant Emerald*) based on real-time itinerary weather and destination climate.
 
-8. **Live Clock, Trip Progress Timeline & Real-Time Stop Statuses (`dateProgress.ts`)**
+9. **Live Clock, Trip Progress Timeline & Real-Time Stop Statuses (`dateProgress.ts`)**
    - Displays a browser-timezone live clock, continuous + segmented day-by-day trip progress bar (`Passed`, `Today`, `Remaining`), and real-time stop states (`Active Now`, `in Xd`, `Completed`).
 
-9. **Editable Trip Dates & Final Destination Sync**
-   - Admins/collaborators can adjust trip start/end dates anytime (with an option to **proportionally shift all stop timestamps**) and update the final trip destination from Overview or Route Planner—automatically syncing stops, trip invites, weather forecasts, and upfront estimates.
+10. **Editable Trip Dates & Final Destination Sync**
+    - Admins/collaborators can adjust trip start/end dates anytime (with an option to **proportionally shift all stop timestamps**) and update the final trip destination from Overview or Route Planner—automatically syncing stops, trip invites, weather forecasts, and upfront estimates.
 
-10. **Quick Washroom & Restaurant Halts + Member Grouping Views**
+11. **Quick Washroom & Restaurant Halts + Member Grouping Views**
     - One-click **Quick Washroom Halt** and **Quick Restaurant Halt** actions in the route planner for rapid mid-trip updates, plus member filtering/grouping by **All**, **Gender**, or **Active/Left Status**.
 
-11. **Pre-Loaded Rajasthan Heritage Circuit Demo & Guest Sandbox**
-    - Evaluators can explore a complete 6-day multi-stop route (`Delhi → Behror → Jaipur → Tonk Road → Pushkar → Udaipur`) with upfront, equal, exact, and percentage expenses immediately upon loading the site, reset the sandbox anytime, or sign in with Google to seed/create cloud-synced trips.
+12. **Pre-Loaded Rajasthan Heritage Circuit Demo & Guest Sandbox**
+    - Evaluators can explore a complete 6-day multi-stop route (`Delhi → Behror → Jaipur → Tonk Road → Pushkar → Udaipur`) with upfront, equal, exact, and percentage expenses immediately from the side panel, restore the demo anytime without losing custom trips, or sign in with Google to seed/create cloud-synced trips.
 
 ---
 
@@ -174,7 +179,9 @@ When creating or editing an expense on `expenseDateIso`:
     ├── firebase.ts                   # Firebase Auth & Firestore SDK initialization
     ├── types/trip.ts                 # TypeScript interfaces for trips, members, stops, expenses & splits
     ├── components/
-    │   ├── TopBar.tsx                # Navigation tabs, trip switcher, display currency & auth controls
+    │   ├── OpeningPage.tsx           # "Say hello to trips, with TripSplit" welcome page, new-trip form & saved trips panel
+    │   ├── TripsSidebar.tsx          # Collapsible workspace side rail / mobile drawer to switch or remove trips anytime
+    │   ├── TopBar.tsx                # Navigation tabs, top-left TripSplit home button & auth/new-trip actions
     │   ├── OverviewView.tsx          # Hero pulse, trip progress, upfront estimator & weather tabs
     │   ├── RoutePlannerView.tsx      # Multi-stop editor, quick halts, schedule validator & date/dest sync
     │   ├── OsmRouteMapPanel.tsx      # Keyless Leaflet + OSRM interactive multi-stop route map
@@ -260,6 +267,7 @@ Deploy directly to **Vercel**, **Netlify**, or **Firebase Hosting** (`firebase.r
 
 | Workspace View | What It Shows |
 | :--- | :--- |
+| **Opening Page & Saved Trips** | **"Say hello to trips, with TripSplit"** greeting, direct New Trip composer with verified places, scenic road-trip artwork, and side panel to explore or remove saved trips anytime. (Click **`TripSplit`** in the top-left corner from any workspace view to return here.) |
 | **Overview & Estimator** | Weather-adaptive hero banner, live trip progress bar, running balance pulse, Upfront Budget Estimator (stay tier, food preference, extra costs), and stop-matched 16-day weather forecast. |
 | **Route & Stops** | Interactive keyless OpenStreetMap route map with numbered pins & OSRM road polylines, sequential stop timeline, per-leg travel modes, quick washroom/restaurant halts, mid-route stop insertion, and date/destination editors. |
 | **Expenses & Splits** | Multi-currency expense ledger, category/upfront filters, late-joiner/early-leaver automatic filtering with Admin override, and Equal / Exact / Percentage split calculators. |
