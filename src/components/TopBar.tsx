@@ -93,6 +93,7 @@ export function TopBar({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => onSelectTab(item.id)}
                   className={`relative py-4 transition-colors whitespace-nowrap shrink-0 ts-focus ts-press ${
                     isActive
@@ -124,7 +125,7 @@ export function TopBar({
                 onClick={onNewTrip}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white ts-accent-bg ts-press rounded-lg whitespace-nowrap shrink-0 min-h-[40px] ts-focus shadow-sm"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 New Trip
               </button>
             ) : (
@@ -150,9 +151,10 @@ export function TopBar({
             <button
               key={item.id}
               type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectTab(item.id)}
               className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[56px] text-[10px] font-medium transition-colors ts-press ${
-                isActive ? 'ts-accent-text font-semibold' : 'text-slate-500 hover:text-slate-900'
+                isActive ? 'ts-accent-text font-semibold' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {isActive && (
@@ -162,7 +164,7 @@ export function TopBar({
                   style={{ backgroundColor: 'var(--ts-accent)' }}
                 />
               )}
-              <Icon className="w-5 h-5" />
+              <Icon className="w-5 h-5" aria-hidden="true" />
               <span className="truncate">{item.id === 'settlement' ? 'Settle' : item.shortLabel}</span>
             </button>
           );

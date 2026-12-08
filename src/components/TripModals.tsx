@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { WORLD_CURRENCIES } from '../lib/currency';
 import { GenderOption } from '../types/trip';
+import { AccessibleModal } from './AccessibleModal';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
 
 interface CreateTripModalProps {
@@ -93,25 +94,31 @@ export function CreateTripModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto shadow-xl tab-panel-enter">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold text-slate-900">Create New Trip</h3>
-          <button
-            type="button"
-            aria-label="Close create trip modal"
-            onClick={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+    <AccessibleModal
+      open={open}
+      onClose={onClose}
+      labelledBy="create-trip-modal-title"
+      maxWidthClass="max-w-lg"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="create-trip-modal-title" className="text-lg font-semibold text-slate-900">
+          Create New Trip
+        </h3>
+        <button
+          type="button"
+          aria-label="Close create trip modal"
+          onClick={onClose}
+          className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
 
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+          {error}
+        </div>
+      )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -265,8 +272,7 @@ export function CreateTripModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }
 
@@ -324,74 +330,89 @@ export function JoinTripModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl tab-panel-enter">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-semibold text-slate-900">Join Collaborative Trip</h3>
-          <button
-            type="button"
-            aria-label="Close join trip modal"
-            onClick={onClose}
-            className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
-          >
-            <X className="w-4 h-4" />
-          </button>
+    <AccessibleModal
+      open={open}
+      onClose={onClose}
+      labelledBy="join-trip-modal-title"
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="join-trip-modal-title" className="text-lg font-semibold text-slate-900">
+          Join Collaborative Trip
+        </h3>
+        <button
+          type="button"
+          aria-label="Close join trip modal"
+          onClick={onClose}
+          className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+      <p className="text-xs text-slate-600">
+        Enter a trip join code to collaborate in real time. Your join date and time will be recorded automatically.
+      </p>
+
+      {!isSignedIn && (
+        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
+          Sign in with Google to join cloud-synced trips across collaborators.
         </div>
-        <p className="text-xs text-slate-500">
-          Enter a trip join code to collaborate in real time. Your join date and time will be recorded automatically.
-        </p>
+      )}
 
-        {!isSignedIn && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-            Sign in with Google to join cloud-synced trips across collaborators.
-          </div>
-        )}
+      {error && (
+        <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+          {error}
+        </div>
+      )}
 
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
-            {error}
-          </div>
-        )}
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="join-trip-code" className="block text-xs font-medium text-slate-700 mb-1">
+            Join Code
+          </label>
+          <input
+            id="join-trip-code"
+            type="text"
+            required
+            placeholder="e.g., RAJ2026"
+            value={joinCode || initialCode}
+            onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+            className="w-full px-3 py-2 text-sm font-mono uppercase border border-slate-300 rounded-lg ts-input"
+          />
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Join Code</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g., RAJ2026"
-              value={joinCode || initialCode}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              className="w-full px-3 py-2 text-sm font-mono uppercase border border-slate-300 rounded-lg ts-input"
-            />
-          </div>
+        <div>
+          <label htmlFor="join-trip-name" className="block text-xs font-medium text-slate-700 mb-1">
+            Your Display Name
+          </label>
+          <input
+            id="join-trip-name"
+            type="text"
+            required
+            maxLength={80}
+            placeholder="Your name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
+          />
+        </div>
 
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Your Display Name</label>
-            <input
-              type="text"
-              required
-              maxLength={80}
-              placeholder="Your name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
-            <select
-              value={gender}
-              onChange={(e) => setGender(e.target.value as GenderOption)}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
-            >
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="non-binary">Non-Binary</option>
-              <option value="prefer-not-to-say">Prefer not to say</option>
-            </select>
-          </div>
+        <div>
+          <label htmlFor="join-trip-gender" className="block text-xs font-medium text-slate-700 mb-1">
+            Gender
+          </label>
+          <select
+            id="join-trip-gender"
+            value={gender}
+            onChange={(e) => setGender(e.target.value as GenderOption)}
+            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
+          >
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="non-binary">Non-Binary</option>
+            <option value="prefer-not-to-say">Prefer not to say</option>
+          </select>
+        </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
@@ -410,7 +431,6 @@ export function JoinTripModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }

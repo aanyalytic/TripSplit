@@ -88,12 +88,6 @@ export function saveSandboxBundles(bundles: TripBundle[]): void {
   }
 }
 
-export function resetSandboxBundles(): TripBundle[] {
-  const fresh = [buildRajasthanDemoBundle('demo_aman')];
-  saveSandboxBundles(fresh);
-  return fresh;
-}
-
 // --- Firestore User Profile & One-Time Demo Seed ---
 
 export async function ensureUserProfile(user: User): Promise<{ demoSeeded: boolean }> {

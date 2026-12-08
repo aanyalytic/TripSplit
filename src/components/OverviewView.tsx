@@ -422,7 +422,7 @@ export function OverviewView({
                 <div className="text-right text-xs font-mono tabular-nums text-slate-600 shrink-0">
                   <div className="font-semibold text-slate-900">{liveClock.formattedDate}</div>
                   <div>{liveClock.formattedTime}</div>
-                  <div className="text-[11px] text-slate-400">{liveClock.timeZoneLabel}</div>
+                  <div className="text-[11px] text-slate-600">{liveClock.timeZoneLabel}</div>
                 </div>
               </div>
 
@@ -500,7 +500,7 @@ export function OverviewView({
                                   ? 'font-bold ts-accent-text'
                                   : isPassed
                                   ? 'text-slate-700 font-medium'
-                                  : 'text-slate-400'
+                                  : 'text-slate-600'
                               }`}
                             >
                               D{dayNum}
@@ -579,7 +579,7 @@ export function OverviewView({
                       {estimate.benchmark.regionLabel} · {estimate.benchmark.modeLabel}
                     </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" />
+                  <ChevronRight className="w-4 h-4 text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" aria-hidden="true" />
                 </div>
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-slate-600">
@@ -614,7 +614,7 @@ export function OverviewView({
                         : weatherTheme.atmosphereHint}
                     </p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" />
+                  <ChevronRight className="w-4 h-4 text-slate-500 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" aria-hidden="true" />
                 </div>
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-slate-600">
@@ -866,13 +866,13 @@ export function OverviewView({
                       </td>
                       <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700">
                         <div>{fmt(row.stayCost)}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-slate-600">
                           {row.nights} {row.nights === 1 ? 'night' : 'nights'} · {fmt(row.stayRatePerNight)}/N
                         </div>
                       </td>
                       <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700">
                         <div>{fmt(row.foodCost)}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-slate-600">
                           {row.days} {row.days === 1 ? 'day' : 'days'} · {fmt(row.foodRatePerDay)}/D
                         </div>
                       </td>

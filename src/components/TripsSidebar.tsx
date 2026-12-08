@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { canDeleteTrip, shortPlaceName } from '../lib/tripHelpers';
 import { Trip } from '../types/trip';
 
 interface TripsSidebarProps {
@@ -25,10 +26,6 @@ interface TripsSidebarProps {
   onDeleteTrip: (trip: Trip) => Promise<void>;
   onGoToOpening: () => void;
   onLoadDemoTrip: () => Promise<void>;
-}
-
-function shortPlace(place: string): string {
-  return (place || '').split(',')[0].trim() || place;
 }
 
 export function TripsSidebar({
@@ -50,10 +47,16 @@ export function TripsSidebar({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
 
-  const canDeleteTrip = (trip: Trip) => {
-    if (!isCloudMode) return true;
-    return trip.ownerId === currentUserId || currentUserEmail === 'aanyadubey6506@gmail.com';
-  };
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseMobile();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
 
   const handleConfirmDelete = async (trip: Trip) => {
     setDeletingId(trip.id);
@@ -130,7 +133,7 @@ export function TripsSidebar({
             const isActive = trip.id === activeTripId;
             const isConfirming = confirmDeleteId === trip.id;
             const isDeleting = deletingId === trip.id;
-            const deletable = canDeleteTrip(trip);
+            const deletable = canDeleteTrip(trip, isCloudMode, currentUserId, currentUserEmail);
 
             return (
               <div
@@ -158,9 +161,9 @@ export function TripsSidebar({
                       {trip.name}
                     </div>
                     <div className="text-[11px] text-slate-600 truncate mt-0.5">
-                      {shortPlace(trip.origin)} → {shortPlace(trip.destination)}
+                      {shortPlaceName(trip.origin)} → {shortPlaceName(trip.destination)}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono tabular-nums mt-1">
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-600 font-mono tabular-nums mt-1">
                       <span className="truncate">{trip.startDate}</span>
                       <span aria-hidden="true">·</span>
                       <span>{trip.baseCurrency}</span>
@@ -177,9 +180,9 @@ export function TripsSidebar({
                       aria-label={`Remove ${trip.name}`}
                       title="Remove trip"
                       onClick={() => setConfirmDeleteId(trip.id)}
-                      className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors ts-press shrink-0"
+                      className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors ts-press shrink-0"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -263,6 +266,8 @@ export function TripsSidebar({
             className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
           />
           <aside
+            role="dialog"
+            aria-modal="true"
             aria-label="Saved trips drawer"
             className="relative z-10 w-[290px] max-w-[85vw] h-full p-3"
           >

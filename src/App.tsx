@@ -1,24 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
-import {
-  AlertCircle,
-  CloudRain,
-  Compass,
-  Lock,
-  LogOut,
-  MountainSnow,
-  PanelLeft,
-  Plus,
-  RotateCcw,
-  Sun,
-  Unlock,
-  UserPlus,
-  Waves,
-  X,
-} from 'lucide-react';
+import { AlertCircle, Compass, X } from 'lucide-react';
 import { auth, signInWithGoogle } from './firebase';
-import { WORLD_CURRENCIES } from './lib/currency';
 import { getBrowserTimeZone, getLiveClockSnapshot } from './lib/dateProgress';
+import { buildNewSandboxBundle } from './lib/tripHelpers';
 import {
   applyDestinationToStops,
   deriveTripDatesFromStops,
@@ -26,7 +11,7 @@ import {
 } from './lib/routeEngine';
 import { computeTripAnalytics } from './lib/splitEngine';
 import { buildRajasthanDemoBundle, DEMO_TRIP_ID } from './lib/demoData';
-import { resolveWeatherTheme, WeatherThemeId } from './lib/weatherTheme';
+import { resolveWeatherTheme } from './lib/weatherTheme';
 import {
   createTripInFirestore,
   deleteExpenseInFirestore,
@@ -36,7 +21,6 @@ import {
   fetchOneTimeTripCount,
   joinTripByCodeInFirestore,
   loadSandboxBundles,
-  makeJoinCode,
   makeSafeId,
   saveExpenseInFirestore,
   saveMemberInFirestore,
@@ -66,6 +50,8 @@ import { CreateTripModal, JoinTripModal } from './components/TripModals';
 import { TripWeatherLoader, TripWeatherState } from './components/TripWeatherLoader';
 import { OpeningPage } from './components/OpeningPage';
 import { TripsSidebar } from './components/TripsSidebar';
+import { WorkspaceToolbar } from './components/WorkspaceToolbar';
+import { TripStatusModal } from './components/TripStatusModal';
 
 const SANDBOX_ACTIVE_TRIP_KEY = 'tripsplit_active_sandbox_trip_v1';
 const CLOUD_ACTIVE_TRIP_KEY = 'tripsplit_active_cloud_trip_v1';
@@ -89,21 +75,6 @@ function writeStoredString(key: string, value: string): void {
     else localStorage.removeItem(key);
   } catch {
     // Ignore storage errors
-  }
-}
-
-function ThemeAtmosphereIcon({ themeId }: { themeId: WeatherThemeId }) {
-  switch (themeId) {
-    case 'sunny':
-      return <Sun className="w-3.5 h-3.5 ts-accent-text shrink-0" />;
-    case 'coastal':
-      return <Waves className="w-3.5 h-3.5 ts-accent-text shrink-0" />;
-    case 'alpine':
-      return <MountainSnow className="w-3.5 h-3.5 ts-accent-text shrink-0" />;
-    case 'rainy':
-      return <CloudRain className="w-3.5 h-3.5 ts-accent-text shrink-0" />;
-    default:
-      return <Compass className="w-3.5 h-3.5 ts-accent-text shrink-0" />;
   }
 }
 
@@ -156,7 +127,6 @@ export default function App() {
   const [joinTripOpen, setJoinTripOpen] = useState(false);
   const [joinCodeFromUrl, setJoinCodeFromUrl] = useState('');
   const [statusModalOpen, setStatusModalOpen] = useState(false);
-  const [statusUpdating, setStatusUpdating] = useState(false);
 
   // Optional live FX rates fetched safely with deterministic fallback
   const [liveRates, setLiveRates] = useState<Record<string, number> | undefined>(undefined);
@@ -441,76 +411,13 @@ export default function App() {
       setActiveTab('overview');
       setViewMode('workspace');
     } else {
-      const tripId = makeSafeId('trip');
-      const joinCode = makeJoinCode();
-      const adminUid = makeSafeId('admin');
-      const resolvedAdminName = data.adminName.trim() || 'Trip Admin';
-      const newBundle: TripBundle = {
-        trip: {
-          id: tripId,
-          name: data.name,
-          origin: data.origin,
-          destination: data.destination,
-          startDate: data.startDate,
-          endDate: data.endDate,
-          baseCurrency: data.baseCurrency,
-          status: 'active',
-          joinCode,
-          ownerId: adminUid,
-          memberUids: [adminUid],
-        },
-        members: [
-          {
-            id: makeSafeId('mem'),
-            tripId,
-            name: resolvedAdminName,
-            role: 'admin',
-            gender: data.adminGender,
-            joinedAt: `${data.startDate}T08:00`,
-            leftAt: '',
-            isActive: true,
-            linkedUid: adminUid,
-            luxuryTier: 'standard',
-            foodPreference: 'veg',
-            extraCost: 0,
-          },
-        ],
-        stops: [
-          {
-            id: makeSafeId('stop'),
-            tripId,
-            order: 0,
-            name: `${data.origin} Departure`,
-            location: data.origin,
-            stopType: 'origin',
-            travelMode: 'car',
-            arrivalTime: `${data.startDate}T08:00`,
-            departureTime: `${data.startDate}T08:30`,
-            stayDurationMinutes: 30,
-            notes: 'Trip starting point.',
-          },
-          {
-            id: makeSafeId('stop'),
-            tripId,
-            order: 1,
-            name: `${data.destination} Arrival`,
-            location: data.destination,
-            stopType: 'destination',
-            travelMode: 'car',
-            arrivalTime: `${data.endDate}T12:00`,
-            departureTime: `${data.endDate}T18:00`,
-            stayDurationMinutes: 360,
-            notes: 'Final trip destination.',
-          },
-        ],
-        expenses: [],
-      };
+      const newBundle = buildNewSandboxBundle(data);
       setSandboxBundles((prev) => {
         const next = [newBundle, ...prev];
         saveSandboxBundles(next);
         return next;
       });
-      setActiveSandboxTripId(tripId);
+      setActiveSandboxTripId(newBundle.trip.id);
       setActiveTab('overview');
       setViewMode('workspace');
     }
@@ -810,6 +717,12 @@ export default function App() {
         />
       ) : (
         <>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-slate-900 focus:text-white focus:text-xs focus:font-semibold focus:rounded-lg"
+          >
+            Skip to main content
+          </a>
           {activeTrip && (
             <TripWeatherLoader
               trip={activeTrip}
@@ -828,157 +741,33 @@ export default function App() {
             onNewTrip={() => setCreateTripOpen(true)}
           />
 
-          {/* Workspace Toolbar (below top bar) */}
-          <div className="ts-toolbar-glass backdrop-blur-sm border-b">
-            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.innerWidth < 1024) {
-                      setMobileSidebarOpen(true);
-                    } else {
-                      setSidebarCollapsed((prev) => !prev);
-                    }
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press ${
-                    sidebarCollapsed ? '' : 'lg:hidden'
-                  }`}
-                >
-                  <PanelLeft className="w-3.5 h-3.5" />
-                  <span>Trips ({tripList.length})</span>
-                </button>
-
-                {tripList.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="trip-selector" className="text-xs font-medium text-slate-500">
-                      Trip:
-                    </label>
-                    <select
-                      id="trip-selector"
-                      value={activeTrip?.id ?? ''}
-                      onChange={(e) => {
-                        if (isCloudMode) setActiveCloudTripId(e.target.value);
-                        else setActiveSandboxTripId(e.target.value);
-                      }}
-                      className="px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg ts-input max-w-[260px] sm:max-w-xs truncate"
-                    >
-                      {tripList.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.name} ({t.origin} → {t.destination})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {activeTrip && (
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="display-currency" className="text-xs font-medium text-slate-500">
-                      Currency:
-                    </label>
-                    <select
-                      id="display-currency"
-                      value={displayCurrency}
-                      onChange={(e) => setDisplayCurrency(e.target.value)}
-                      className="px-2.5 py-1.5 text-xs font-mono text-slate-900 bg-white border border-slate-300 rounded-lg ts-input"
-                    >
-                      {WORLD_CURRENCIES.map((c) => (
-                        <option key={c.code} value={c.code}>
-                          {c.code} ({c.symbol})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {activeTrip && (
-                  <div
-                    className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 pl-2 border-l border-slate-200"
-                    title={`Adaptive theme: ${weatherTheme.label} (${weatherTheme.atmosphereHint})`}
-                  >
-                    <ThemeAtmosphereIcon themeId={weatherTheme.id} />
-                    <span className="font-medium text-slate-800">{weatherTheme.label}</span>
-                    <span aria-hidden="true" className="text-slate-300">
-                      ·
-                    </span>
-                    <span className="text-slate-500 truncate max-w-[180px]">
-                      {weatherTheme.atmosphereHint}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {!isCloudMode && (
-                  <button
-                    type="button"
-                    onClick={() => setCreateTripOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    New Trip
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setJoinTripOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Join via Code
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleLoadDemoTrip}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {isCloudMode ? 'Load Demo' : 'Reset Demo'}
-                </button>
-
-                {activeTrip && isTripAdmin && (
-                  <button
-                    type="button"
-                    onClick={() => setStatusModalOpen(true)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ts-press ${
-                      activeTrip.status === 'active'
-                        ? 'text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200'
-                        : 'ts-soft-surface ts-accent-text border hover:opacity-90'
-                    }`}
-                  >
-                    {activeTrip.status === 'active' ? (
-                      <>
-                        <Lock className="w-3.5 h-3.5" />
-                        Close Trip
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="w-3.5 h-3.5" />
-                        Reopen Trip
-                      </>
-                    )}
-                  </button>
-                )}
-
-                {user && (
-                  <div className="flex items-center gap-2 pl-2 border-l border-slate-200 text-xs text-slate-600">
-                    <span className="truncate max-w-[140px]">{user.displayName || user.email}</span>
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Sign out
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
+          <WorkspaceToolbar
+            tripList={tripList}
+            activeTrip={activeTrip}
+            isCloudMode={isCloudMode}
+            isTripAdmin={isTripAdmin}
+            sidebarCollapsed={sidebarCollapsed}
+            displayCurrency={displayCurrency}
+            weatherTheme={weatherTheme}
+            user={user}
+            onToggleSidebar={() => {
+              if (window.innerWidth < 1024) {
+                setMobileSidebarOpen(true);
+              } else {
+                setSidebarCollapsed((prev) => !prev);
+              }
+            }}
+            onSelectTrip={(id) => {
+              if (isCloudMode) setActiveCloudTripId(id);
+              else setActiveSandboxTripId(id);
+            }}
+            onChangeCurrency={setDisplayCurrency}
+            onNewTrip={() => setCreateTripOpen(true)}
+            onOpenJoin={() => setJoinTripOpen(true)}
+            onLoadDemo={handleLoadDemoTrip}
+            onOpenStatusModal={() => setStatusModalOpen(true)}
+            onSignOut={handleSignOut}
+          />
 
           {/* Main Workspace with Persistent Saved Trips Sidebar */}
           <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 pb-24 md:pb-8 flex items-start gap-6">
@@ -998,11 +787,14 @@ export default function App() {
               onLoadDemoTrip={handleLoadDemoTrip}
             />
 
-            <main className="flex-1 min-w-0 space-y-5">
+            <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 space-y-5 focus:outline-none">
               {errorBanner && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900">
+                <div
+                  role="alert"
+                  className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900"
+                >
                   <div className="flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                    <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
                     <span>{errorBanner}</span>
                   </div>
                   <button
@@ -1011,7 +803,7 @@ export default function App() {
                     onClick={() => setErrorBanner(null)}
                     className="text-red-700 hover:text-red-900"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -1182,79 +974,13 @@ export default function App() {
         onSubmit={handleJoinTrip}
       />
 
-      {/* Quick Close / Reopen Trip Confirmation Dialog */}
-      {statusModalOpen && activeTrip && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl tab-panel-enter">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                {activeTrip.status === 'active' ? (
-                  <Lock className="w-5 h-5 text-slate-800 shrink-0" />
-                ) : (
-                  <Unlock className="w-5 h-5 ts-accent-text shrink-0" />
-                )}
-                <h3 className="text-base font-semibold text-slate-900">
-                  {activeTrip.status === 'active'
-                    ? 'Close Trip & Finalize Settlement?'
-                    : 'Reopen Trip for Edits?'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                aria-label="Close dialog"
-                onClick={() => setStatusModalOpen(false)}
-                className="p-1 text-slate-500 hover:text-slate-900 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {activeTrip.status === 'active'
-                ? `Closing "${activeTrip.name}" locks route stops, member changes, and new expenses so the group can settle final transfers cleanly. You can reopen it later if needed.`
-                : `Reopening "${activeTrip.name}" unlocks stops, members, and the shared expense ledger for further edits.`}
-            </p>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                disabled={statusUpdating}
-                onClick={() => setStatusModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press min-h-[38px]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={statusUpdating}
-                onClick={async () => {
-                  setStatusUpdating(true);
-                  try {
-                    await handleToggleTripStatus();
-                    setStatusModalOpen(false);
-                    if (activeTrip.status === 'active') {
-                      setActiveTab('settlement');
-                    }
-                  } finally {
-                    setStatusUpdating(false);
-                  }
-                }}
-                className={`px-4 py-2 text-xs font-semibold text-white rounded-lg ts-press min-h-[38px] ${
-                  activeTrip.status === 'active'
-                    ? 'bg-slate-900 hover:bg-slate-800'
-                    : 'ts-accent-bg'
-                }`}
-              >
-                {statusUpdating
-                  ? 'Updating...'
-                  : activeTrip.status === 'active'
-                  ? 'Close Trip & View Settlement'
-                  : 'Confirm Reopen'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <TripStatusModal
+        open={statusModalOpen}
+        trip={activeTrip}
+        onClose={() => setStatusModalOpen(false)}
+        onConfirmToggle={handleToggleTripStatus}
+        onAfterCloseTrip={() => setActiveTab('settlement')}
+      />
     </div>
   );
 }

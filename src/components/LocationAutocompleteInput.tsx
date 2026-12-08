@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, MapPin } from 'lucide-react';
 import { searchWorldLocations, WorldLocationOption } from '../services/locationService';
 
@@ -41,6 +41,9 @@ export function LocationAutocompleteInput({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
   const [retryTick, setRetryTick] = useState(0);
+
+  const baseId = useId();
+  const listboxId = `${baseId}-listbox`;
 
   const verifiedValuesRef = useRef<Set<string>>(new Set());
   const containerRef = useRef<HTMLDivElement>(null);
@@ -158,6 +161,12 @@ export function LocationAutocompleteInput({
           role="combobox"
           aria-expanded={showDropdown}
           aria-autocomplete="list"
+          aria-controls={showDropdown ? listboxId : undefined}
+          aria-activedescendant={
+            showDropdown && highlightedIdx >= 0 && options[highlightedIdx]
+              ? `${baseId}-opt-${highlightedIdx}`
+              : undefined
+          }
           required={required}
           disabled={disabled}
           maxLength={maxLength}
@@ -196,6 +205,7 @@ export function LocationAutocompleteInput({
 
       {showValidationHint && requireVerifiedSelection && value.trim().length > 0 && (
         <p
+          aria-live="polite"
           className={`mt-1 text-[11px] leading-tight ${
             isVerified ? 'text-green-700' : 'text-amber-800'
           }`}
@@ -208,6 +218,7 @@ export function LocationAutocompleteInput({
 
       {showDropdown && (
         <div
+          id={listboxId}
           role="listbox"
           className="absolute left-0 right-0 mt-1 z-50 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100"
         >
@@ -247,6 +258,7 @@ export function LocationAutocompleteInput({
               return (
                 <button
                   key={opt.id}
+                  id={`${baseId}-opt-${idx}`}
                   type="button"
                   role="option"
                   aria-selected={isHighlighted}
@@ -260,13 +272,13 @@ export function LocationAutocompleteInput({
                   }`}
                 >
                   <div className="flex items-start gap-2 min-w-0">
-                    <MapPin className="w-3.5 h-3.5 ts-accent-text shrink-0 mt-0.5" />
+                    <MapPin className="w-3.5 h-3.5 ts-accent-text shrink-0 mt-0.5" aria-hidden="true" />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-slate-900 truncate">{opt.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{opt.subtitle}</p>
+                      <p className="text-[11px] text-slate-600 truncate">{opt.subtitle}</p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-medium text-slate-400 shrink-0 pt-0.5">
+                  <span className="text-[10px] font-medium text-slate-600 shrink-0 pt-0.5">
                     {opt.placeType}
                   </span>
                 </button>

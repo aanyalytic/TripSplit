@@ -8,6 +8,7 @@ import {
   UserMinus,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import {
   FoodPreference,
@@ -18,6 +19,7 @@ import {
   TripMember,
 } from '../types/trip';
 import { makeSafeId } from '../services/tripService';
+import { AccessibleModal } from './AccessibleModal';
 
 interface MembersViewProps {
   trip: Trip;
@@ -60,6 +62,8 @@ export function MembersView({
   const [luxuryTier, setLuxuryTier] = useState<LuxuryTier>('standard');
   const [foodPreference, setFoodPreference] = useState<FoodPreference>('veg');
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Mark-left modal state
   const [leavingMember, setLeavingMember] = useState<TripMember | null>(null);
@@ -108,6 +112,7 @@ export function MembersView({
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
+    setActionError(null);
     try {
       if (editingMember) {
         await onSaveMember(
@@ -142,6 +147,8 @@ export function MembersView({
       setName('');
       setEditingMember(null);
       setAddOpen(false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to save member.');
     } finally {
       setSaving(false);
     }
@@ -151,6 +158,7 @@ export function MembersView({
     e.preventDefault();
     if (!leavingMember) return;
     setSaving(true);
+    setActionError(null);
     try {
       await onSaveMember(
         {
@@ -161,6 +169,8 @@ export function MembersView({
         false
       );
       setLeavingMember(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update member status.');
     } finally {
       setSaving(false);
     }
@@ -168,8 +178,11 @@ export function MembersView({
 
   const handleReactivate = async (member: TripMember) => {
     setSaving(true);
+    setActionError(null);
     try {
       await onSaveMember({ ...member, isActive: true, leftAt: '' }, false);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to reactivate member.');
     } finally {
       setSaving(false);
     }
@@ -178,13 +191,28 @@ export function MembersView({
   const handleToggleRole = async (member: TripMember) => {
     if (!isAdmin || isClosed) return;
     setSaving(true);
+    setActionError(null);
     try {
       await onSaveMember(
         { ...member, role: member.role === 'admin' ? 'member' : 'admin' },
         false
       );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to update member role.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteMember = async (memberId: string) => {
+    setDeletingId(memberId);
+    setActionError(null);
+    try {
+      await onDeleteMember(memberId);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Unable to remove member.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -212,6 +240,23 @@ export function MembersView({
 
   return (
     <div className="space-y-6">
+      {actionError && (
+        <div
+          role="alert"
+          className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between gap-2 text-xs text-red-800"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            aria-label="Dismiss member error"
+            onClick={() => setActionError(null)}
+            className="text-red-700 hover:text-red-900 p-1"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Share Join Code & Invite Link */}
       <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -259,6 +304,7 @@ export function MembersView({
         <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
           <button
             type="button"
+            aria-pressed={groupMode === 'all'}
             onClick={() => setGroupMode('all')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
               groupMode === 'all' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -268,6 +314,7 @@ export function MembersView({
           </button>
           <button
             type="button"
+            aria-pressed={groupMode === 'gender'}
             onClick={() => setGroupMode('gender')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
               groupMode === 'gender' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -277,6 +324,7 @@ export function MembersView({
           </button>
           <button
             type="button"
+            aria-pressed={groupMode === 'status'}
             onClick={() => setGroupMode('status')}
             className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
               groupMode === 'status' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -395,12 +443,12 @@ export function MembersView({
                         {members.length > 1 && (
                           <button
                             type="button"
-                            disabled={saving}
+                            disabled={saving || deletingId === m.id}
                             aria-label={`Remove ${m.name}`}
-                            onClick={() => onDeleteMember(m.id)}
-                            className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg"
+                            onClick={() => void handleDeleteMember(m.id)}
+                            className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 disabled:opacity-50 rounded-lg"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -414,138 +462,189 @@ export function MembersView({
       )}
 
       {/* Add / Edit Member Modal */}
-      {addOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl tab-panel-enter">
-            <h3 className="text-lg font-semibold text-slate-900">
-              {editingMember ? `Edit ${editingMember.name}` : 'Add Trip Member'}
-            </h3>
-            <form onSubmit={handleSaveMemberForm} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  maxLength={80}
-                  placeholder="e.g., Priya Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Role</label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as MemberRole)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="member">Member</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Gender</label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as GenderOption)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    {(Object.keys(GENDER_LABELS) as GenderOption[]).map((g) => (
-                      <option key={g} value={g}>
-                        {GENDER_LABELS[g]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Join Date &amp; Time</label>
-                <input
-                  type="datetime-local"
-                  required
-                  value={joinedAt}
-                  onChange={(e) => setJoinedAt(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Stay Tier</label>
-                  <select
-                    value={luxuryTier}
-                    onChange={(e) => setLuxuryTier(e.target.value as LuxuryTier)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="budget">Budget</option>
-                    <option value="standard">Standard</option>
-                    <option value="luxury">Luxury</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Food Pref</label>
-                  <select
-                    value={foodPreference}
-                    onChange={(e) => setFoodPreference(e.target.value as FoodPreference)}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                  >
-                    <option value="veg">Vegetarian</option>
-                    <option value="non-veg">Non-Vegetarian</option>
-                    <option value="vegan">Vegan</option>
-                    <option value="jain">Jain</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingMember(null);
-                    setAddOpen(false);
-                  }}
-                  className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 text-sm font-semibold text-white ts-accent-bg ts-press rounded-lg"
-                >
-                  {saving ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Member'}
-                </button>
-              </div>
-            </form>
-          </div>
+      <AccessibleModal
+        open={addOpen}
+        onClose={() => {
+          setEditingMember(null);
+          setAddOpen(false);
+        }}
+        labelledBy="member-modal-title"
+        maxWidthClass="max-w-md"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 id="member-modal-title" className="text-lg font-semibold text-slate-900">
+            {editingMember ? `Edit ${editingMember.name}` : 'Add Trip Member'}
+          </h3>
+          <button
+            type="button"
+            aria-label="Close member modal"
+            onClick={() => {
+              setEditingMember(null);
+              setAddOpen(false);
+            }}
+            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
         </div>
-      )}
+        <form onSubmit={handleSaveMemberForm} className="space-y-4">
+          <div>
+            <label htmlFor="member-full-name" className="block text-xs font-medium text-slate-700 mb-1">
+              Full Name
+            </label>
+            <input
+              id="member-full-name"
+              type="text"
+              required
+              maxLength={80}
+              placeholder="e.g., Priya Sharma"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="member-role" className="block text-xs font-medium text-slate-700 mb-1">
+                Role
+              </label>
+              <select
+                id="member-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as MemberRole)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
+              >
+                <option value="member">Member</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="member-gender" className="block text-xs font-medium text-slate-700 mb-1">
+                Gender
+              </label>
+              <select
+                id="member-gender"
+                value={gender}
+                onChange={(e) => setGender(e.target.value as GenderOption)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
+              >
+                {(Object.keys(GENDER_LABELS) as GenderOption[]).map((g) => (
+                  <option key={g} value={g}>
+                    {GENDER_LABELS[g]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="member-joined-at" className="block text-xs font-medium text-slate-700 mb-1">
+              Join Date &amp; Time
+            </label>
+            <input
+              id="member-joined-at"
+              type="datetime-local"
+              required
+              value={joinedAt}
+              onChange={(e) => setJoinedAt(e.target.value)}
+              className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg ts-input"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="member-luxury-tier" className="block text-xs font-medium text-slate-700 mb-1">
+                Stay Tier
+              </label>
+              <select
+                id="member-luxury-tier"
+                value={luxuryTier}
+                onChange={(e) => setLuxuryTier(e.target.value as LuxuryTier)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
+              >
+                <option value="budget">Budget</option>
+                <option value="standard">Standard</option>
+                <option value="luxury">Luxury</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="member-food-pref" className="block text-xs font-medium text-slate-700 mb-1">
+                Food Pref
+              </label>
+              <select
+                id="member-food-pref"
+                value={foodPreference}
+                onChange={(e) => setFoodPreference(e.target.value as FoodPreference)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
+              >
+                <option value="veg">Vegetarian</option>
+                <option value="non-veg">Non-Vegetarian</option>
+                <option value="vegan">Vegan</option>
+                <option value="jain">Jain</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setEditingMember(null);
+                setAddOpen(false);
+              }}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 text-sm font-semibold text-white ts-accent-bg ts-press rounded-lg"
+            >
+              {saving ? 'Saving...' : editingMember ? 'Save Changes' : 'Add Member'}
+            </button>
+          </div>
+        </form>
+      </AccessibleModal>
 
       {/* Mark Member Left Modal */}
-      {leavingMember && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-slate-900">
-              Mark {leavingMember.name} as Left / Inactive
-            </h3>
+      <AccessibleModal
+        open={Boolean(leavingMember)}
+        onClose={() => setLeavingMember(null)}
+        labelledBy="leave-member-modal-title"
+        maxWidthClass="max-w-md"
+      >
+        {leavingMember && (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="leave-member-modal-title" className="text-lg font-semibold text-slate-900">
+                Mark {leavingMember.name} as Left / Inactive
+              </h3>
+              <button
+                type="button"
+                aria-label="Close member exit modal"
+                onClick={() => setLeavingMember(null)}
+                className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Expenses dated after this exit date/time will automatically exclude {leavingMember.name} by default (unless explicitly included by an Admin).
             </p>
             <form onSubmit={handleConfirmLeave} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="member-exit-at" className="block text-xs font-medium text-slate-700 mb-1">
                   Exit Date &amp; Time
                 </label>
                 <input
+                  id="member-exit-at"
                   type="datetime-local"
                   required
                   value={leftAtInput}
                   onChange={(e) => setLeftAtInput(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg ts-input"
                 />
               </div>
               <div className="flex items-center justify-end gap-2">
@@ -565,9 +664,9 @@ export function MembersView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleModal>
     </div>
   );
 }

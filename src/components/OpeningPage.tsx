@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import openingHorizonImg from '../assets/images/opening_trip_horizon_1796725134732.jpg';
 import { WORLD_CURRENCIES } from '../lib/currency';
+import { addDaysYmd, canDeleteTrip, shortPlaceName } from '../lib/tripHelpers';
 import { GenderOption, Trip } from '../types/trip';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
@@ -44,19 +45,6 @@ interface OpeningPageProps {
   onDeleteTrip: (trip: Trip) => Promise<void>;
   onOpenJoinModal: () => void;
   onLoadDemoTrip: () => Promise<void>;
-}
-
-function addDaysYmd(ymd: string, days: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
-  if (!m) return '2026-12-20';
-  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + days * 86400000;
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-}
-
-function shortPlaceName(place: string): string {
-  return (place || '').split(',')[0].trim() || place;
 }
 
 export function OpeningPage({
@@ -142,11 +130,6 @@ export function OpeningPage({
     }
   };
 
-  const canDeleteTrip = (trip: Trip) => {
-    if (!isCloudMode) return true;
-    return trip.ownerId === user?.uid || user?.email === 'aanyadubey6506@gmail.com';
-  };
-
   const handleConfirmDelete = async (trip: Trip) => {
     setDeletingId(trip.id);
     try {
@@ -168,6 +151,12 @@ export function OpeningPage({
 
   return (
     <div className="min-h-screen ts-shell-bg text-slate-900 flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:bg-slate-900 focus:text-white focus:text-xs focus:font-semibold focus:rounded-lg"
+      >
+        Skip to main content
+      </a>
       {/* Clean 3-Zone Top Header */}
       <header className="sticky top-0 z-30 ts-header-glass backdrop-blur-md border-b">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
@@ -226,9 +215,16 @@ export function OpeningPage({
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-7 sm:py-10 space-y-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-7 sm:py-10 space-y-6 focus:outline-none"
+      >
         {errorBanner && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900">
+          <div
+            role="alert"
+            className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900"
+          >
             <span>{errorBanner}</span>
             <button
               type="button"
@@ -236,7 +232,7 @@ export function OpeningPage({
               onClick={onDismissError}
               className="text-red-700 hover:text-red-900 shrink-0"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -276,7 +272,7 @@ export function OpeningPage({
               </div>
 
               {formError && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+                <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
                   {formError}
                 </div>
               )}
@@ -537,7 +533,7 @@ export function OpeningPage({
                   {trips.map((trip) => {
                     const isConfirming = confirmDeleteId === trip.id;
                     const isDeleting = deletingId === trip.id;
-                    const deletable = canDeleteTrip(trip);
+                    const deletable = canDeleteTrip(trip, isCloudMode, user?.uid, user?.email);
 
                     return (
                       <li
@@ -556,9 +552,9 @@ export function OpeningPage({
                             <div className="text-xs text-slate-600 truncate mt-0.5">
                               {shortPlaceName(trip.origin)} → {shortPlaceName(trip.destination)}
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 font-mono tabular-nums mt-1">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-mono tabular-nums mt-1">
                               <span className="inline-flex items-center gap-1">
-                                <Calendar className="w-3 h-3 text-slate-400" />
+                                <Calendar className="w-3 h-3 text-slate-500" aria-hidden="true" />
                                 {trip.startDate} to {trip.endDate}
                               </span>
                               <span aria-hidden="true">·</span>
@@ -574,7 +570,7 @@ export function OpeningPage({
                             <button
                               type="button"
                               onClick={() => onSelectTrip(trip.id)}
-                              className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg ts-press whitespace-nowrap"
+                              className="px-3 py-1.5 text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg ts-press whitespace-nowrap min-h-[36px]"
                             >
                               Explore
                             </button>
@@ -585,9 +581,9 @@ export function OpeningPage({
                                 aria-label={`Remove ${trip.name}`}
                                 title="Remove trip"
                                 onClick={() => setConfirmDeleteId(trip.id)}
-                                className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors ts-press"
+                                className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors ts-press"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
                             )}
                           </div>

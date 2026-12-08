@@ -448,10 +448,8 @@ export function OsmRouteMapPanel({
           lastEmittedMetricsKeyRef.current = metricsKey;
           onLegMetricsChangeRef.current?.(nextMetrics);
         }
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          console.error('OpenStreetMap route resolution error:', err);
-        }
+      } catch {
+        // Unresolved stops and missing legs are already surfaced via map UI status
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
