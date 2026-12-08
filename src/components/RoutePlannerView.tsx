@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -32,9 +32,9 @@ import { WeatherTheme } from '../lib/weatherTheme';
 import { makeSafeId } from '../services/tripService';
 import { formatTemp } from '../services/weatherService';
 import { computeTripDateProgress } from '../lib/dateProgress';
-import { CalendarSyncPanel } from './CalendarSyncPanel';
 import { TripWeatherState } from './TripWeatherLoader';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
+import { OsmRouteLegMetric, OsmRouteMapPanel } from './OsmRouteMapPanel';
 
 type RouteSubTab = 'stops' | 'schedule';
 
@@ -44,12 +44,8 @@ interface RoutePlannerViewProps {
   isClosed: boolean;
   nowMs: number;
   activeTimeZone: string;
-  calendarToken: string | null;
   weatherState?: TripWeatherState | null;
   weatherTheme: WeatherTheme;
-  onConnectCalendar: () => Promise<string | null>;
-  onCalendarTokenExpired: () => void;
-  onTimeZoneSynced: (timeZone: string) => void;
   onSaveStops: (nextStops: TripStop[]) => Promise<void>;
   onUpdateTripDates: (startDate: string, endDate: string, nextStops?: TripStop[]) => Promise<void>;
   onUpdateTripDestination: (destination: string) => Promise<void>;
@@ -82,21 +78,25 @@ export function RoutePlannerView({
   isClosed,
   nowMs,
   activeTimeZone,
-  calendarToken,
   weatherState,
-  weatherTheme: _weatherTheme,
-  onConnectCalendar,
-  onCalendarTokenExpired,
-  onTimeZoneSynced,
+  weatherTheme,
   onSaveStops,
   onUpdateTripDates,
   onUpdateTripDestination,
 }: RoutePlannerViewProps) {
-  const sortedStops = [...stops].sort((a, b) => a.order - b.order);
-  const validation = validateStopTimeline(sortedStops);
-  const dateProgress = computeTripDateProgress(trip, sortedStops, nowMs, activeTimeZone);
+  const sortedStops = useMemo(
+    () => [...stops].sort((a, b) => a.order - b.order),
+    [stops]
+  );
+  const validation = useMemo(() => validateStopTimeline(sortedStops), [sortedStops]);
+  const dateProgress = useMemo(
+    () => computeTripDateProgress(trip, sortedStops, nowMs, activeTimeZone),
+    [trip, sortedStops, nowMs, activeTimeZone]
+  );
 
   const [subTab, setSubTab] = useState<RouteSubTab>('stops');
+  const [selectedMapStopId, setSelectedMapStopId] = useState<string | null>(null);
+  const [legMetrics, setLegMetrics] = useState<OsmRouteLegMetric[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStopId, setEditingStopId] = useState<string | null>(null);
   const [insertAfterIndex, setInsertAfterIndex] = useState<number | null>(null);
@@ -343,7 +343,7 @@ export function RoutePlannerView({
             }`}
           >
             <Calendar className="w-3.5 h-3.5 ts-accent-text" />
-            Dates, Destination &amp; Calendar
+            Dates &amp; Destination
           </button>
         </div>
 
@@ -541,24 +541,20 @@ export function RoutePlannerView({
               </div>
             </form>
           </div>
-
-          {/* Google Calendar Schedule Sync */}
-          <CalendarSyncPanel
-            trip={trip}
-            stops={sortedStops}
-            isClosed={isClosed}
-            calendarToken={calendarToken}
-            activeTimeZone={activeTimeZone}
-            onConnectCalendar={onConnectCalendar}
-            onCalendarTokenExpired={onCalendarTokenExpired}
-            onTimeZoneSynced={onTimeZoneSynced}
-            onSaveStops={onSaveStops}
-          />
         </div>
       )}
 
       {subTab === 'stops' && (
         <div key="route-stops" className="space-y-6 tab-panel-enter">
+          {/* Interactive Keyless OpenStreetMap Route Map */}
+          <OsmRouteMapPanel
+            stops={sortedStops}
+            weatherTheme={weatherTheme}
+            selectedStopId={selectedMapStopId}
+            onSelectStop={setSelectedMapStopId}
+            onLegMetricsChange={setLegMetrics}
+          />
+
           {/* Plain-Text Route Corridor & Stop Overview */}
           <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 ts-card">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -661,6 +657,13 @@ export function RoutePlannerView({
             <div className="space-y-3">
               {sortedStops.map((stop, idx) => {
                 const incomingLeg = idx > 0 ? validation.legs[idx - 1] : null;
+                const incomingOsmMetric =
+                  idx > 0
+                    ? legMetrics.find(
+                        (m) =>
+                          m.fromStopId === sortedStops[idx - 1].id && m.toStopId === stop.id
+                      )
+                    : undefined;
                 return (
                   <div key={stop.id} className="space-y-2">
                     {/* Travel Leg Connector & Insert Between Control */}
@@ -670,6 +673,14 @@ export function RoutePlannerView({
                           <span className="font-medium text-slate-800">
                             Leg {idx}: {TRAVEL_MODE_LABELS[stop.travelMode]}
                           </span>
+                          {incomingOsmMetric && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono tabular-nums text-slate-700">
+                                {incomingOsmMetric.distanceKm.toFixed(1)} km
+                              </span>
+                            </>
+                          )}
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">
                             {incomingLeg && incomingLeg.isValid
@@ -733,9 +744,17 @@ export function RoutePlannerView({
                             </div>
 
                             <h3 className="text-base font-semibold text-slate-900">{stop.name}</h3>
-                            <p className="text-xs text-slate-600 flex items-center gap-1.5">
+                            <p className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
                               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{stop.location}</span>
+                              <span aria-hidden="true">·</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMapStopId(stop.id)}
+                                className="font-semibold ts-accent-text hover:underline ts-press"
+                              >
+                                Focus pin
+                              </button>
                             </p>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-600 font-mono tabular-nums">

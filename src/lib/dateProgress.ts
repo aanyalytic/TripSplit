@@ -154,9 +154,9 @@ function formatCountdown(diffMs: number): string {
 }
 
 /**
- * Compares a stop timestamp string (YYYY-MM-DDTHH:mm in trip/calendar timezone)
- * against the current zoned date-time string (YYYY-MM-DDTHH:mm) so timezone shifts
- * from Google Calendar immediately update stop statuses without local browser offset drift.
+ * Compares a stop timestamp string (YYYY-MM-DDTHH:mm in the active timezone)
+ * against the current zoned date-time string (YYYY-MM-DDTHH:mm) so stop
+ * statuses update cleanly without local browser offset drift.
  */
 function zonedIsoMinutes(isoLike: string): number {
   const clean = (isoLike || '').slice(0, 16);

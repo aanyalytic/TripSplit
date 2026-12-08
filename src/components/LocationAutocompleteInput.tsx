@@ -44,6 +44,8 @@ export function LocationAutocompleteInput({
 
   const verifiedValuesRef = useRef<Set<string>>(new Set());
   const containerRef = useRef<HTMLDivElement>(null);
+  const onValidityChangeRef = useRef(onValidityChange);
+  onValidityChangeRef.current = onValidityChange;
 
   useEffect(() => {
     const cleanInit = initialVerifiedValue.trim().toLowerCase();
@@ -58,8 +60,8 @@ export function LocationAutocompleteInput({
     (normalizedVal.length > 0 && verifiedValuesRef.current.has(normalizedVal));
 
   useEffect(() => {
-    onValidityChange?.(isVerified);
-  }, [isVerified, onValidityChange]);
+    onValidityChangeRef.current?.(isVerified);
+  }, [isVerified]);
 
   useEffect(() => {
     if (disabled) {

@@ -15,12 +15,7 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-import {
-  auth,
-  clearCachedWorkspaceAccessToken,
-  getCachedWorkspaceAccessToken,
-  signInWithGoogleWorkspace,
-} from './firebase';
+import { auth, signInWithGoogle } from './firebase';
 import { WORLD_CURRENCIES } from './lib/currency';
 import { getBrowserTimeZone, getLiveClockSnapshot } from './lib/dateProgress';
 import {
@@ -108,13 +103,9 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
-  const [calendarToken, setCalendarToken] = useState<string | null>(() =>
-    getCachedWorkspaceAccessToken()
-  );
-
-  // Live date & clock tracking (auto-updates as days/minutes pass & syncs with Google Calendar timeZone)
+  // Live date & clock tracking (auto-updates as days/minutes pass)
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [activeTimeZone, setActiveTimeZone] = useState<string>(() => getBrowserTimeZone());
+  const activeTimeZone = useMemo(() => getBrowserTimeZone(), []);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     const saved = readStoredString(ACTIVE_TAB_KEY, 'overview');
@@ -222,10 +213,6 @@ export default function App() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
-      if (!nextUser) {
-        clearCachedWorkspaceAccessToken();
-        setCalendarToken(null);
-      }
       setAuthReady(true);
     });
     return unsub;
@@ -389,14 +376,12 @@ export default function App() {
     [nowMs, activeTimeZone]
   );
 
-  // --- Auth & Workspace Handlers ---
-  const handleSignIn = async (): Promise<string | null> => {
+  // --- Auth Handlers ---
+  const handleSignIn = async (): Promise<void> => {
     setAuthBusy(true);
     setErrorBanner(null);
     try {
-      const res = await signInWithGoogleWorkspace();
-      setCalendarToken(res.accessToken);
-      return res.accessToken;
+      await signInWithGoogle();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Google sign-in was cancelled or blocked.';
       if (msg.includes('auth/unauthorized-domain')) {
@@ -407,21 +392,13 @@ export default function App() {
       } else {
         setErrorBanner(msg);
       }
-      return null;
     } finally {
       setAuthBusy(false);
     }
   };
 
-  const handleCalendarTokenExpired = () => {
-    clearCachedWorkspaceAccessToken();
-    setCalendarToken(null);
-  };
-
   const handleSignOut = async () => {
     setErrorBanner(null);
-    clearCachedWorkspaceAccessToken();
-    setCalendarToken(null);
     await signOut(auth);
   };
 
@@ -986,16 +963,11 @@ export default function App() {
                 displayCurrency={displayCurrency}
                 nowMs={nowMs}
                 activeTimeZone={activeTimeZone}
-                calendarToken={calendarToken}
                 weatherState={activeWeatherState}
                 weatherTheme={weatherTheme}
                 customRates={liveRates}
                 onNavigate={setActiveTab}
                 onUpdateMemberPreference={handleUpdateMemberPreference}
-                onConnectCalendar={handleSignIn}
-                onCalendarTokenExpired={handleCalendarTokenExpired}
-                onTimeZoneSynced={setActiveTimeZone}
-                onSaveStops={handleSaveStops}
                 onUpdateTripDestination={handleUpdateTripDestination}
                 onRefreshWeather={() => setWeatherRetryTick((t) => t + 1)}
               />
@@ -1008,12 +980,8 @@ export default function App() {
                 isClosed={activeTrip.status === 'closed'}
                 nowMs={nowMs}
                 activeTimeZone={activeTimeZone}
-                calendarToken={calendarToken}
                 weatherState={activeWeatherState}
                 weatherTheme={weatherTheme}
-                onConnectCalendar={handleSignIn}
-                onCalendarTokenExpired={handleCalendarTokenExpired}
-                onTimeZoneSynced={setActiveTimeZone}
                 onSaveStops={handleSaveStops}
                 onUpdateTripDates={handleUpdateTripDates}
                 onUpdateTripDestination={handleUpdateTripDestination}

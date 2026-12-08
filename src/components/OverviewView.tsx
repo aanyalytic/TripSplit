@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
-  Calendar,
   ChevronRight,
   Clock,
   CloudSun,
@@ -31,7 +30,6 @@ import { formatDurationMinutes, validateStopTimeline } from '../lib/routeEngine'
 import { WeatherTheme } from '../lib/weatherTheme';
 import { formatTemp } from '../services/weatherService';
 import { ActiveTab } from './TopBar';
-import { CalendarSyncPanel } from './CalendarSyncPanel';
 import { DestinationCorridorVisual } from './DestinationCorridorVisual';
 import { TripWeatherForecast } from './TripWeatherForecast';
 import { TripWeatherState } from './TripWeatherLoader';
@@ -49,7 +47,6 @@ interface OverviewViewProps {
   displayCurrency: string;
   nowMs: number;
   activeTimeZone: string;
-  calendarToken: string | null;
   weatherState: TripWeatherState | null;
   weatherTheme: WeatherTheme;
   customRates?: Record<string, number>;
@@ -58,10 +55,6 @@ interface OverviewViewProps {
     memberId: string,
     patch: Partial<Pick<TripMember, 'luxuryTier' | 'foodPreference' | 'extraCost'>>
   ) => void;
-  onConnectCalendar: () => Promise<string | null>;
-  onCalendarTokenExpired: () => void;
-  onTimeZoneSynced: (timeZone: string) => void;
-  onSaveStops: (nextStops: TripStop[]) => Promise<void>;
   onUpdateTripDestination: (destination: string) => Promise<void>;
   onRefreshWeather: () => void;
 }
@@ -76,16 +69,11 @@ export function OverviewView({
   displayCurrency,
   nowMs,
   activeTimeZone,
-  calendarToken,
   weatherState,
   weatherTheme,
   customRates,
   onNavigate,
   onUpdateMemberPreference,
-  onConnectCalendar,
-  onCalendarTokenExpired,
-  onTimeZoneSynced,
-  onSaveStops,
   onUpdateTripDestination,
   onRefreshWeather,
 }: OverviewViewProps) {
@@ -398,7 +386,7 @@ export function OverviewView({
             }`}
           >
             <CloudSun className="w-3.5 h-3.5 ts-accent-text" />
-            Weather &amp; Calendar
+            Weather Forecast
           </button>
         </div>
 
@@ -407,7 +395,7 @@ export function OverviewView({
             ? 'Live progress, balances, route stops, and quick weather snapshot'
             : subTab === 'estimator'
             ? `Location & mode-adjusted upfront estimate (${estimate.benchmark.regionLabel})`
-            : 'Daily trip weather forecast and Google Calendar schedule sync'}
+            : 'Daily Open-Meteo weather forecast across your planned route stops'}
         </p>
       </div>
 
@@ -571,7 +559,7 @@ export function OverviewView({
               </div>
             </div>
 
-            {/* Right Column: Interactive Quick Cards for Estimator & Weather/Calendar */}
+            {/* Right Column: Interactive Quick Cards for Estimator & Weather */}
             <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
               <button
                 type="button"
@@ -610,7 +598,7 @@ export function OverviewView({
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-semibold ts-accent-text">
                       <CloudSun className="w-3.5 h-3.5" />
-                      <span>Destination Weather &amp; Calendar</span>
+                      <span>Destination Weather</span>
                     </div>
                     <p className="text-base font-bold text-slate-900 mt-1">
                       {todayOrFirstWeather?.forecast
@@ -629,9 +617,8 @@ export function OverviewView({
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1" />
                 </div>
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-slate-600">
-                    <Calendar className="w-3.5 h-3.5" />
-                    {calendarToken ? 'Google Calendar connected' : 'Sync stops with Calendar'}
+                  <span className="text-slate-600">
+                    {weatherState ? `${weatherState.days.length}-day stop forecast` : 'Keyless Open-Meteo outlook'}
                   </span>
                   <span className="font-semibold ts-accent-text">Open forecast →</span>
                 </div>
@@ -926,25 +913,13 @@ export function OverviewView({
         </section>
       )}
 
-      {/* Sub-tab 3: Daily Trip Weather Forecast & Google Calendar Sync */}
+      {/* Sub-tab 3: Daily Trip Weather Forecast */}
       {subTab === 'weather' && (
         <div key="weather" className="space-y-6 tab-panel-enter">
           <TripWeatherForecast
             weatherState={weatherState}
             todayDateKey={liveClock.todayDateKey}
             onRefresh={onRefreshWeather}
-          />
-          <CalendarSyncPanel
-            trip={trip}
-            stops={stops}
-            isClosed={trip.status === 'closed'}
-            calendarToken={calendarToken}
-            activeTimeZone={activeTimeZone}
-            onConnectCalendar={onConnectCalendar}
-            onCalendarTokenExpired={onCalendarTokenExpired}
-            onTimeZoneSynced={onTimeZoneSynced}
-            onSaveStops={onSaveStops}
-            compact
           />
         </div>
       )}
