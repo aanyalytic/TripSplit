@@ -36,6 +36,11 @@ function buildThemeObject(config: {
   atmosphereHint: string;
   bgHex: string;
   glowRgba: string;
+  glowSecondaryRgba: string;
+  headerBgRgba: string;
+  toolbarBgRgba: string;
+  surfaceTintHex: string;
+  borderHex: string;
   accentHex: string;
   accentHoverHex: string;
   accentTextHex: string;
@@ -48,6 +53,11 @@ function buildThemeObject(config: {
   const cssVars = {
     '--ts-bg': config.bgHex,
     '--ts-bg-glow': config.glowRgba,
+    '--ts-bg-glow-secondary': config.glowSecondaryRgba,
+    '--ts-header-bg': config.headerBgRgba,
+    '--ts-toolbar-bg': config.toolbarBgRgba,
+    '--ts-surface-tint': config.surfaceTintHex,
+    '--ts-border': config.borderHex,
     '--ts-accent': config.accentHex,
     '--ts-accent-hover': config.accentHoverHex,
     '--ts-accent-text': config.accentTextHex,
@@ -88,7 +98,6 @@ export function resolveWeatherTheme(
   const isDesertSunny = DESERT_SUNNY_PATTERN.test(locationText);
   const isRainyRegion = RAINY_MIST_PATTERN.test(locationText);
 
-  // Pick representative forecast: prefer today's forecasted day, else first/median forecasted day
   const forecastedDays = (weatherState?.days ?? []).filter((d) => Boolean(d.forecast));
   const todayForecast = forecastedDays.find((d) => d.dateKey === todayDateKey)?.forecast ?? null;
 
@@ -140,7 +149,6 @@ export function resolveWeatherTheme(
       selectedId = 'temperate';
     }
   } else {
-    // Biome fallback when dates are outside the 16-day live forecast window
     if (isAlpine) selectedId = 'alpine';
     else if (isCoastal) selectedId = 'coastal';
     else if (isDesertSunny) selectedId = 'sunny';
@@ -154,16 +162,21 @@ export function resolveWeatherTheme(
         id: 'sunny',
         label: 'Sunlit Sandstone',
         atmosphereHint: sampleTempLabel || 'Warm sunny destination palette',
-        bgHex: '#FCF9F3',
-        glowRgba: 'rgba(180, 83, 9, 0.08)',
+        bgHex: '#F7EFE1',
+        glowRgba: 'rgba(217, 119, 6, 0.16)',
+        glowSecondaryRgba: 'rgba(245, 158, 11, 0.11)',
+        headerBgRgba: 'rgba(255, 250, 240, 0.88)',
+        toolbarBgRgba: 'rgba(254, 244, 224, 0.78)',
+        surfaceTintHex: '#EFE2C9',
+        borderHex: '#E5D3B3',
         accentHex: '#B45309',
         accentHoverHex: '#92400E',
         accentTextHex: '#92400E',
         accentWarmHex: '#D97706',
-        softHex: '#FFFBEB',
-        softBorderHex: '#FDE68A',
+        softHex: '#FEF5E0',
+        softBorderHex: '#FCD38A',
         ringRgba: 'rgba(180, 83, 9, 0.35)',
-        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBF2 60%, #FEF3C7 100%)',
+        heroGlowGradient: 'linear-gradient(135deg, #FFFDF9 0%, #FDF2DA 55%, #FCE6BA 100%)',
       });
 
     case 'coastal':
@@ -171,16 +184,21 @@ export function resolveWeatherTheme(
         id: 'coastal',
         label: 'Coastal Aqua',
         atmosphereHint: sampleTempLabel || 'Coastal breeze destination palette',
-        bgHex: '#F3FAFA',
-        glowRgba: 'rgba(14, 116, 144, 0.09)',
+        bgHex: '#E7F5F7',
+        glowRgba: 'rgba(8, 145, 178, 0.17)',
+        glowSecondaryRgba: 'rgba(20, 184, 166, 0.12)',
+        headerBgRgba: 'rgba(245, 252, 253, 0.88)',
+        toolbarBgRgba: 'rgba(232, 248, 250, 0.8)',
+        surfaceTintHex: '#D5EEF2',
+        borderHex: '#B9E1E8',
         accentHex: '#0E7490',
         accentHoverHex: '#155E75',
         accentTextHex: '#155E75',
         accentWarmHex: '#0891B2',
-        softHex: '#ECFEFF',
-        softBorderHex: '#A5F3FC',
+        softHex: '#E3F8FB',
+        softBorderHex: '#99E6F2',
         ringRgba: 'rgba(14, 116, 144, 0.35)',
-        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #F2FCFD 60%, #E0F7FA 100%)',
+        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #E7F9FC 55%, #CCF0F5 100%)',
       });
 
     case 'alpine':
@@ -188,16 +206,21 @@ export function resolveWeatherTheme(
         id: 'alpine',
         label: 'Alpine Sky',
         atmosphereHint: sampleTempLabel || 'Crisp mountain & alpine palette',
-        bgHex: '#F4F8FC',
-        glowRgba: 'rgba(3, 105, 161, 0.09)',
+        bgHex: '#EAF2FA',
+        glowRgba: 'rgba(2, 132, 199, 0.16)',
+        glowSecondaryRgba: 'rgba(99, 102, 241, 0.09)',
+        headerBgRgba: 'rgba(246, 250, 255, 0.88)',
+        toolbarBgRgba: 'rgba(234, 244, 253, 0.8)',
+        surfaceTintHex: '#D8E7F6',
+        borderHex: '#BFDBFE',
         accentHex: '#0369A1',
         accentHoverHex: '#075985',
         accentTextHex: '#075985',
         accentWarmHex: '#0284C7',
-        softHex: '#F0F9FF',
-        softBorderHex: '#BAE6FD',
+        softHex: '#E6F3FF',
+        softBorderHex: '#A5D8FA',
         ringRgba: 'rgba(3, 105, 161, 0.35)',
-        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #F3F9FF 60%, #E0F2FE 100%)',
+        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #EAF4FF 55%, #D4E9FD 100%)',
       });
 
     case 'rainy':
@@ -205,16 +228,21 @@ export function resolveWeatherTheme(
         id: 'rainy',
         label: 'Cozy Slate & Amber',
         atmosphereHint: sampleTempLabel || 'Mild rainy & cozy slate palette',
-        bgHex: '#F5F7FA',
-        glowRgba: 'rgba(51, 65, 85, 0.08)',
+        bgHex: '#EBEEF3',
+        glowRgba: 'rgba(71, 85, 105, 0.15)',
+        glowSecondaryRgba: 'rgba(217, 119, 6, 0.1)',
+        headerBgRgba: 'rgba(248, 249, 252, 0.88)',
+        toolbarBgRgba: 'rgba(238, 241, 247, 0.82)',
+        surfaceTintHex: '#DCE2EB',
+        borderHex: '#CBD5E1',
         accentHex: '#334155',
         accentHoverHex: '#1E293B',
-        accentTextHex: '#334155',
+        accentTextHex: '#1E293B',
         accentWarmHex: '#D97706',
-        softHex: '#FFFBEB',
-        softBorderHex: '#FDE68A',
+        softHex: '#FEF5E4',
+        softBorderHex: '#FCD58D',
         ringRgba: 'rgba(51, 65, 85, 0.35)',
-        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #F6F8FB 65%, #FEF3C7 100%)',
+        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #EEF1F6 58%, #FCEFD3 100%)',
       });
 
     case 'temperate':
@@ -223,16 +251,21 @@ export function resolveWeatherTheme(
         id: 'temperate',
         label: 'Verdant Emerald',
         atmosphereHint: sampleTempLabel || 'Balanced seasonal travel palette',
-        bgHex: '#F6F9FA',
-        glowRgba: 'rgba(15, 118, 110, 0.08)',
+        bgHex: '#EBF4F2',
+        glowRgba: 'rgba(13, 148, 136, 0.15)',
+        glowSecondaryRgba: 'rgba(16, 185, 129, 0.1)',
+        headerBgRgba: 'rgba(247, 252, 250, 0.88)',
+        toolbarBgRgba: 'rgba(235, 247, 244, 0.8)',
+        surfaceTintHex: '#D8EBE6',
+        borderHex: '#BDE0D7',
         accentHex: '#0F766E',
         accentHoverHex: '#115E59',
         accentTextHex: '#115E59',
         accentWarmHex: '#0D9488',
-        softHex: '#F0FDFA',
-        softBorderHex: '#99F6E4',
+        softHex: '#E5F8F4',
+        softBorderHex: '#94E8D8',
         ringRgba: 'rgba(15, 118, 110, 0.35)',
-        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #F4FBF9 65%, #CCFBF1 100%)',
+        heroGlowGradient: 'linear-gradient(135deg, #FFFFFF 0%, #EBF9F6 55%, #D3F2EA 100%)',
       });
   }
 }

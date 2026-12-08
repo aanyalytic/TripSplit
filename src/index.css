@@ -7,14 +7,19 @@
 }
 
 :root {
-  --ts-bg: #f6f9fa;
-  --ts-bg-glow: rgba(15, 118, 110, 0.08);
+  --ts-bg: #ebf4f2;
+  --ts-bg-glow: rgba(13, 148, 136, 0.15);
+  --ts-bg-glow-secondary: rgba(16, 185, 129, 0.1);
+  --ts-header-bg: rgba(247, 252, 250, 0.88);
+  --ts-toolbar-bg: rgba(235, 247, 244, 0.8);
+  --ts-surface-tint: #d8ebe6;
+  --ts-border: #bde0d7;
   --ts-accent: #0f766e;
   --ts-accent-hover: #115e59;
   --ts-accent-text: #115e59;
   --ts-accent-warm: #0d9488;
-  --ts-soft: #f0fdfa;
-  --ts-soft-border: #99f6e4;
+  --ts-soft: #e5f8f4;
+  --ts-soft-border: #94e8d8;
   --ts-ring: rgba(15, 118, 110, 0.35);
 }
 
@@ -38,12 +43,28 @@
 /* Weather-adaptive theme utility helpers */
 .ts-shell-bg {
   background-color: var(--ts-bg);
-  background-image: radial-gradient(
-    ellipse 85% 420px at 50% -120px,
-    var(--ts-bg-glow),
-    transparent 75%
-  );
-  transition: background-color 320ms ease;
+  background-image:
+    radial-gradient(ellipse 95% 520px at 18% -90px, var(--ts-bg-glow), transparent 72%),
+    radial-gradient(ellipse 75% 440px at 88% 12%, var(--ts-bg-glow-secondary), transparent 74%),
+    radial-gradient(ellipse 80% 420px at 50% 105%, var(--ts-bg-glow), transparent 76%);
+  transition: background-color 360ms ease;
+}
+
+.ts-header-glass {
+  background-color: var(--ts-header-bg);
+  border-color: var(--ts-border);
+  transition: background-color 320ms ease, border-color 320ms ease;
+}
+
+.ts-toolbar-glass {
+  background-color: var(--ts-toolbar-bg);
+  border-color: var(--ts-border);
+  transition: background-color 320ms ease, border-color 320ms ease;
+}
+
+.ts-tab-track {
+  background-color: var(--ts-surface-tint);
+  transition: background-color 280ms ease;
 }
 
 .ts-accent-bg {
@@ -66,6 +87,11 @@
 .ts-soft-surface {
   background-color: var(--ts-soft);
   border-color: var(--ts-soft-border);
+  transition: background-color 260ms ease, border-color 260ms ease;
+}
+
+.ts-theme-border {
+  border-color: var(--ts-border);
 }
 
 .ts-focus:focus-visible,

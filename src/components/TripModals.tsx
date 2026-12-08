@@ -8,7 +8,6 @@ interface CreateTripModalProps {
   open: boolean;
   defaultAdminName: string;
   isSignedIn: boolean;
-  hasMapsApiKey?: boolean;
   onClose: () => void;
   onSubmit: (data: {
     name: string;
@@ -26,7 +25,6 @@ export function CreateTripModal({
   open,
   defaultAdminName,
   isSignedIn,
-  hasMapsApiKey = false,
   onClose,
   onSubmit,
 }: CreateTripModalProps) {
@@ -173,14 +171,10 @@ export function CreateTripModal({
               </label>
               <LocationAutocompleteInput
                 id="create-trip-origin"
-                hasMapsApiKey={hasMapsApiKey}
                 maxLength={120}
                 placeholder="e.g., London, UK"
                 value={origin}
                 onChange={setOrigin}
-                onPlacePicked={(picked) =>
-                  setOrigin((picked.formattedAddress || picked.name).slice(0, 120))
-                }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
               />
             </div>
@@ -190,14 +184,10 @@ export function CreateTripModal({
               </label>
               <LocationAutocompleteInput
                 id="create-trip-destination"
-                hasMapsApiKey={hasMapsApiKey}
                 maxLength={120}
                 placeholder="e.g., Zurich, Switzerland"
                 value={destination}
                 onChange={setDestination}
-                onPlacePicked={(picked) =>
-                  setDestination((picked.formattedAddress || picked.name).slice(0, 120))
-                }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
               />
             </div>

@@ -47,7 +47,6 @@ interface OverviewViewProps {
   balances: MemberBalance[];
   settlements: SettlementTransaction[];
   displayCurrency: string;
-  hasMapsApiKey: boolean;
   nowMs: number;
   activeTimeZone: string;
   calendarToken: string | null;
@@ -75,7 +74,6 @@ export function OverviewView({
   balances,
   settlements,
   displayCurrency,
-  hasMapsApiKey,
   nowMs,
   activeTimeZone,
   calendarToken,
@@ -146,7 +144,7 @@ export function OverviewView({
       {/* Hero Summary Card with subtle weather-adaptive tint */}
       <section
         style={{ background: weatherTheme.heroGlowGradient }}
-        className="border border-slate-200/90 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-xs ts-card"
+        className="border ts-theme-border rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-xs ts-card"
       >
         <div className="lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between space-y-5">
           <div className="space-y-3">
@@ -209,16 +207,12 @@ export function OverviewView({
                 </label>
                 <LocationAutocompleteInput
                   id="overview-dest-input"
-                  hasMapsApiKey={hasMapsApiKey}
                   maxLength={120}
                   disabled={savingDestination}
                   placeholder="Enter new final destination..."
                   value={destinationDraft}
                   onChange={setDestinationDraft}
-                  onPlacePicked={(picked) =>
-                    setDestinationDraft((picked.formattedAddress || picked.name).slice(0, 120))
-                  }
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white ts-input"
+                  className="w-full flex-1 min-w-[200px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white ts-input"
                 />
                 <button
                   type="submit"
@@ -266,7 +260,7 @@ export function OverviewView({
               onClick={() => onNavigate('route')}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 ts-press rounded-xl min-h-[44px]"
             >
-              Route &amp; Map
+              Route &amp; Stops
             </button>
             <button
               type="button"
@@ -283,7 +277,6 @@ export function OverviewView({
         <DestinationCorridorVisual
           visualTarget={visualTarget}
           routeCorridorText={routeCorridorText}
-          hasMapsApiKey={hasMapsApiKey}
         />
       </section>
 
@@ -359,7 +352,7 @@ export function OverviewView({
         <div
           role="tablist"
           aria-label="Overview sections"
-          className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-xl self-start"
+          className="inline-flex items-center gap-1 p-1 ts-tab-track rounded-xl self-start"
         >
           <button
             type="button"
@@ -934,7 +927,6 @@ export function OverviewView({
         <div key="weather" className="space-y-6 tab-panel-enter">
           <TripWeatherForecast
             weatherState={weatherState}
-            hasMapsApiKey={hasMapsApiKey}
             todayDateKey={liveClock.todayDateKey}
             onRefresh={onRefreshWeather}
           />

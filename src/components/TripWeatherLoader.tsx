@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { buildTripDayWeatherPlans, TripDayWeatherPlan } from '../lib/weatherSchedule';
 import {
   DailyForecastRecord,
   fetchForecastForCoordinates,
-  WeatherQuotaExceededError,
+  geocodeLocationOpenMeteo,
 } from '../services/weatherService';
 import { Trip, TripStop } from '../types/trip';
 
@@ -30,21 +29,9 @@ interface CoordEntry {
 const sessionCoordCache = new Map<string, CoordEntry>();
 const failedCoordQueries = new Set<string>();
 
-function isQuotaError(err: unknown): boolean {
-  if (err instanceof WeatherQuotaExceededError) return true;
-  const msg = (err instanceof Error ? err.message : String(err)).toUpperCase();
-  return (
-    msg.includes('429') ||
-    msg.includes('RESOURCE_EXHAUSTED') ||
-    msg.includes('OVER_QUERY_LIMIT') ||
-    msg.includes('QUOTA')
-  );
-}
-
 interface TripWeatherLoaderProps {
   trip: Trip;
   stops: TripStop[];
-  apiKey: string;
   retryTick: number;
   onStateChange: (state: TripWeatherState) => void;
 }
@@ -52,11 +39,9 @@ interface TripWeatherLoaderProps {
 export function TripWeatherLoader({
   trip,
   stops,
-  apiKey,
   retryTick,
   onStateChange,
 }: TripWeatherLoaderProps) {
-  const placesLib = useMapsLibrary('places');
   const onStateChangeRef = useRef(onStateChange);
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
@@ -72,16 +57,12 @@ export function TripWeatherLoader({
   const lastCompletedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!placesLib || dayPlans.length === 0) {
+    if (dayPlans.length === 0) {
       onStateChangeRef.current({
         tripId: trip.id,
         loading: false,
         error: null,
-        days: dayPlans.map((p) => ({
-          ...p,
-          forecast: null,
-          resolvedLocationLabel: p.shortLocation,
-        })),
+        days: [],
         byDate: {},
       });
       return;
@@ -111,56 +92,44 @@ export function TripWeatherLoader({
 
     const loadAllDays = async () => {
       try {
-        // Group needed dateKeys by unique location query so multi-day stops only fetch once
-        const datesByLocation = new Map<string, string[]>();
-        for (const plan of dayPlans) {
-          const key = plan.locationQuery.trim();
-          const list = datesByLocation.get(key) ?? [];
-          list.push(plan.dateKey);
-          datesByLocation.set(key, list);
-        }
-
-        const uniqueLocations = Array.from(datesByLocation.keys());
+        const uniqueLocations = Array.from(
+          new Set(dayPlans.map((p) => p.locationQuery.trim()).filter(Boolean))
+        );
         const resolvedCoords = new Map<string, CoordEntry>();
 
-        for (const locQuery of uniqueLocations) {
-          if (cancelled) return;
-          const normKey = locQuery.toLowerCase();
-          const cached = sessionCoordCache.get(normKey);
-          if (cached) {
-            resolvedCoords.set(locQuery, cached);
-            continue;
-          }
-          if (failedCoordQueries.has(normKey)) {
-            continue;
-          }
+        await Promise.all(
+          uniqueLocations.map(async (locQuery) => {
+            const normKey = locQuery.toLowerCase();
+            const cached = sessionCoordCache.get(normKey);
+            if (cached) {
+              resolvedCoords.set(locQuery, cached);
+              return;
+            }
+            if (failedCoordQueries.has(normKey)) {
+              return;
+            }
 
-          try {
-            const { places } = await placesLib.Place.searchByText({
-              textQuery: locQuery,
-              fields: ['displayName', 'formattedAddress', 'location'],
-              maxResultCount: 1,
-            });
-            if (cancelled) return;
-            const first = places?.[0];
-            if (first?.location) {
-              const entry: CoordEntry = {
-                lat: first.location.lat(),
-                lng: first.location.lng(),
-                resolvedLabel: first.displayName || locQuery,
-              };
-              sessionCoordCache.set(normKey, entry);
-              resolvedCoords.set(locQuery, entry);
-            } else {
+            try {
+              const geocoded = await geocodeLocationOpenMeteo(locQuery);
+              if (cancelled) return;
+              if (geocoded) {
+                const entry: CoordEntry = {
+                  lat: geocoded.latitude,
+                  lng: geocoded.longitude,
+                  resolvedLabel: geocoded.resolvedLabel,
+                };
+                sessionCoordCache.set(normKey, entry);
+                resolvedCoords.set(locQuery, entry);
+              } else {
+                failedCoordQueries.add(normKey);
+              }
+            } catch {
               failedCoordQueries.add(normKey);
             }
-          } catch (placeErr) {
-            if (isQuotaError(placeErr)) {
-              throw placeErr;
-            }
-            failedCoordQueries.add(normKey);
-          }
-        }
+          })
+        );
+
+        if (cancelled) return;
 
         const forecastsByLocation = new Map<string, Record<string, DailyForecastRecord>>();
 
@@ -168,12 +137,9 @@ export function TripWeatherLoader({
           uniqueLocations.map(async (locQuery) => {
             const coords = resolvedCoords.get(locQuery);
             if (!coords) return;
-            const neededDateKeys = datesByLocation.get(locQuery) ?? [];
             const res = await fetchForecastForCoordinates({
-              apiKey,
               latitude: coords.lat,
               longitude: coords.lng,
-              neededDateKeys,
             });
             forecastsByLocation.set(locQuery, res.daysByDate);
           })
@@ -207,9 +173,6 @@ export function TripWeatherLoader({
         });
       } catch (err) {
         if (cancelled) return;
-        if (isQuotaError(err)) {
-          window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
-        }
         lastCompletedKeyRef.current = scheduleKey;
         onStateChangeRef.current({
           tripId: trip.id,
@@ -233,7 +196,7 @@ export function TripWeatherLoader({
     return () => {
       cancelled = true;
     };
-  }, [placesLib, scheduleKey, apiKey, trip.id, dayPlans, retryTick]);
+  }, [scheduleKey, trip.id, dayPlans, retryTick]);
 
   return null;
 }

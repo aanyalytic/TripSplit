@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Calendar,
   CheckCircle2,
@@ -9,9 +10,9 @@ import {
   CloudSun,
   Coffee,
   Edit3,
-  Map as MapIcon,
   MapPin,
   Plus,
+  Route,
   Trash2,
   Utensils,
 } from 'lucide-react';
@@ -30,19 +31,17 @@ import {
 import { WeatherTheme } from '../lib/weatherTheme';
 import { makeSafeId } from '../services/tripService';
 import { formatTemp } from '../services/weatherService';
-import { MapsLegMetric, RouteMapPanel } from './RouteMapPanel';
 import { computeTripDateProgress } from '../lib/dateProgress';
 import { CalendarSyncPanel } from './CalendarSyncPanel';
 import { TripWeatherState } from './TripWeatherLoader';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
 
-type RouteSubTab = 'map' | 'schedule';
+type RouteSubTab = 'stops' | 'schedule';
 
 interface RoutePlannerViewProps {
   trip: Trip;
   stops: TripStop[];
   isClosed: boolean;
-  hasMapsApiKey: boolean;
   nowMs: number;
   activeTimeZone: string;
   calendarToken: string | null;
@@ -81,12 +80,11 @@ export function RoutePlannerView({
   trip,
   stops,
   isClosed,
-  hasMapsApiKey,
   nowMs,
   activeTimeZone,
   calendarToken,
   weatherState,
-  weatherTheme,
+  weatherTheme: _weatherTheme,
   onConnectCalendar,
   onCalendarTokenExpired,
   onTimeZoneSynced,
@@ -98,13 +96,12 @@ export function RoutePlannerView({
   const validation = validateStopTimeline(sortedStops);
   const dateProgress = computeTripDateProgress(trip, sortedStops, nowMs, activeTimeZone);
 
-  const [subTab, setSubTab] = useState<RouteSubTab>('map');
+  const [subTab, setSubTab] = useState<RouteSubTab>('stops');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStopId, setEditingStopId] = useState<string | null>(null);
   const [insertAfterIndex, setInsertAfterIndex] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [mapsLegMetrics, setMapsLegMetrics] = useState<MapsLegMetric[]>([]);
 
   // Trip start/end date & final destination editors synced in real time with trip changes
   const [tripStartInput, setTripStartInput] = useState(trip.startDate);
@@ -306,21 +303,21 @@ export function RoutePlannerView({
         <div
           role="tablist"
           aria-label="Route planner views"
-          className="inline-flex items-center gap-1 p-1 bg-slate-200/75 rounded-xl self-start"
+          className="inline-flex items-center gap-1 p-1 ts-tab-track rounded-xl self-start"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === 'map'}
-            onClick={() => setSubTab('map')}
+            aria-selected={subTab === 'stops'}
+            onClick={() => setSubTab('stops')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
-              subTab === 'map'
+              subTab === 'stops'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <MapIcon className="w-3.5 h-3.5 ts-accent-text" />
-            Map &amp; Stops ({sortedStops.length})
+            <Route className="w-3.5 h-3.5 ts-accent-text" />
+            Route &amp; Stops ({sortedStops.length})
           </button>
           <button
             type="button"
@@ -338,7 +335,7 @@ export function RoutePlannerView({
           </button>
         </div>
 
-        {subTab === 'map' && (
+        {subTab === 'stops' && (
           <button
             type="button"
             onClick={() => setSubTab('schedule')}
@@ -504,20 +501,15 @@ export function RoutePlannerView({
               <div className="flex flex-wrap items-center gap-2 sm:min-w-[340px]">
                 <LocationAutocompleteInput
                   id="route-final-destination"
-                  hasMapsApiKey={hasMapsApiKey}
                   maxLength={120}
                   disabled={isClosed || savingDest}
-                  placeholder="Search or enter new final destination..."
+                  placeholder="Enter new final destination..."
                   value={tripDestInput}
                   onChange={(val) => {
                     setTripDestInput(val);
                     setDestFeedback(null);
                   }}
-                  onPlacePicked={(picked) => {
-                    setTripDestInput((picked.formattedAddress || picked.name).slice(0, 120));
-                    setDestFeedback(null);
-                  }}
-                  className="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 disabled:opacity-60 ts-input"
+                  className="w-full flex-1 min-w-[210px] px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 disabled:opacity-60 ts-input"
                 />
                 <button
                   type="submit"
@@ -550,15 +542,55 @@ export function RoutePlannerView({
         </div>
       )}
 
-      {subTab === 'map' && (
-        <div key="route-map" className="space-y-6 tab-panel-enter">
-          {/* Interactive Google Maps Route Preview */}
-          <RouteMapPanel
-            stops={sortedStops}
-            hasApiKey={hasMapsApiKey}
-            accentColor={weatherTheme.accentHex}
-            onLegMetricsChange={setMapsLegMetrics}
-          />
+      {subTab === 'stops' && (
+        <div key="route-stops" className="space-y-6 tab-panel-enter">
+          {/* Plain-Text Route Corridor & Stop Overview */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4 ts-card">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <Route className="w-4 h-4 ts-accent-text" />
+                  Route Corridor Summary
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Ordered stops, addresses, and travel modes from {trip.origin} to {trip.destination}.
+                </p>
+              </div>
+              <div className="text-xs font-mono tabular-nums text-slate-600">
+                {sortedStops.length} {sortedStops.length === 1 ? 'stop' : 'stops'} · Travel{' '}
+                {formatDurationMinutes(validation.totalTravelMinutes)} · Stay{' '}
+                {formatDurationMinutes(validation.totalStayMinutes)}
+              </div>
+            </div>
+
+            {sortedStops.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {sortedStops.map((stop, idx) => (
+                  <div key={stop.id} className="flex items-center gap-2">
+                    <div className="ts-soft-surface border rounded-lg px-3 py-2 text-xs">
+                      <p className="font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums ts-accent-text mr-1.5">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        {stop.name}
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">{stop.location}</p>
+                    </div>
+                    {idx < sortedStops.length - 1 && (
+                      <div className="flex flex-col items-center text-[10px] text-slate-500 px-0.5">
+                        <ArrowRight className="w-3.5 h-3.5 ts-accent-text" />
+                        <span>{TRAVEL_MODE_LABELS[sortedStops[idx + 1].travelMode]}</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Add stops below to outline the journey corridor.
+              </p>
+            )}
+          </section>
 
           {/* Sequential Timeline Validation Banner */}
           <div
@@ -614,7 +646,6 @@ export function RoutePlannerView({
             <div className="space-y-3">
               {sortedStops.map((stop, idx) => {
                 const incomingLeg = idx > 0 ? validation.legs[idx - 1] : null;
-                const mapsLeg = idx > 0 ? mapsLegMetrics[idx - 1] : undefined;
                 return (
                   <div key={stop.id} className="space-y-2">
                     {/* Travel Leg Connector & Insert Between Control */}
@@ -630,15 +661,6 @@ export function RoutePlannerView({
                               ? `${formatDurationMinutes(incomingLeg.travelMinutes)} scheduled`
                               : 'Timeline conflict'}
                           </span>
-                          {mapsLeg && mapsLeg.distanceMeters > 0 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="font-mono tabular-nums ts-accent-text font-medium">
-                                {(mapsLeg.distanceMeters / 1000).toFixed(1)} km (~
-                                {formatDurationMinutes(Math.round(mapsLeg.durationMillis / 60000))} road)
-                              </span>
-                            </>
-                          )}
                         </div>
                         {!isClosed && (
                           <button
@@ -853,29 +875,15 @@ export function RoutePlannerView({
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   Location (City / Address Worldwide)
                 </label>
-                {hasMapsApiKey ? (
-                  <LocationAutocompleteInput
-                    value={draft.location}
-                    onChange={(location) => setDraft((prev) => ({ ...prev, location }))}
-                    onPlacePicked={(picked) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        location: picked.formattedAddress || picked.name,
-                        name: prev.name.trim() ? prev.name : picked.name,
-                      }))
-                    }
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    maxLength={160}
-                    placeholder="e.g., Jaipur, Rajasthan, India or Kyoto, Japan"
-                    value={draft.location}
-                    onChange={(e) => setDraft({ ...draft, location: e.target.value })}
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
-                  />
-                )}
+                <input
+                  type="text"
+                  required
+                  maxLength={160}
+                  placeholder="e.g., Jaipur, Rajasthan, India or Zurich, Switzerland"
+                  value={draft.location}
+                  onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

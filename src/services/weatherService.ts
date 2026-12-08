@@ -1,4 +1,4 @@
-export type WeatherProviderSource = 'google' | 'open-meteo';
+export type WeatherProviderSource = 'open-meteo';
 
 export interface DailyForecastRecord {
   dateKey: string; // YYYY-MM-DD
@@ -28,65 +28,10 @@ export interface LocationForecastBundle {
   source: WeatherProviderSource;
 }
 
-interface GoogleWeatherForecastDay {
-  displayDate?: {
-    year?: number;
-    month?: number;
-    day?: number;
-  };
-  daytimeForecast?: {
-    weatherCondition?: {
-      iconBaseUri?: string;
-      description?: { text?: string };
-      type?: string;
-    };
-    relativeHumidity?: number;
-    uvIndex?: number;
-    precipitation?: {
-      probability?: {
-        percent?: number;
-        type?: string;
-      };
-    };
-    wind?: {
-      speed?: {
-        value?: number;
-        unit?: string;
-      };
-    };
-  };
-  nighttimeForecast?: {
-    weatherCondition?: {
-      iconBaseUri?: string;
-      description?: { text?: string };
-      type?: string;
-    };
-    relativeHumidity?: number;
-    precipitation?: {
-      probability?: {
-        percent?: number;
-        type?: string;
-      };
-    };
-  };
-  maxTemperature?: { degrees?: number };
-  minTemperature?: { degrees?: number };
-  feelsLikeMaxTemperature?: { degrees?: number };
-  feelsLikeMinTemperature?: { degrees?: number };
-  sunEvents?: {
-    sunriseTime?: string;
-    sunsetTime?: string;
-  };
-}
-
-interface GoogleWeatherResponse {
-  forecastDays?: GoogleWeatherForecastDay[];
-  nextPageToken?: string;
-  error?: {
-    code?: number;
-    status?: string;
-    message?: string;
-  };
+export interface GeocodedLocation {
+  latitude: number;
+  longitude: number;
+  resolvedLabel: string;
 }
 
 const WMO_WEATHER_LABELS: Record<number, { text: string; type: string }> = {
@@ -113,145 +58,84 @@ const WMO_WEATHER_LABELS: Record<number, { text: string; type: string }> = {
   99: { text: 'Severe thunderstorm', type: 'THUNDERSTORM' },
 };
 
-function pad2(n: number): string {
-  return String(n).padStart(2, '0');
+interface OpenMeteoGeocodingResult {
+  name?: string;
+  latitude?: number;
+  longitude?: number;
+  country?: string;
+  country_code?: string;
+  admin1?: string;
 }
 
-function toDisplayDateKey(d?: { year?: number; month?: number; day?: number }): string | null {
-  if (!d?.year || !d?.month || !d?.day) return null;
-  return `${d.year}-${pad2(d.month)}-${pad2(d.day)}`;
-}
+function buildGeocodingCandidates(query: string): string[] {
+  const clean = query.trim();
+  if (!clean) return [];
 
-function convertWindToKmh(value: number | undefined, unit: string | undefined): number | null {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-  if (unit === 'MILES_PER_HOUR') return Math.round(value * 1.60934);
-  return Math.round(value);
-}
+  const candidates = new Set<string>();
+  candidates.add(clean);
 
-export class WeatherQuotaExceededError extends Error {
-  constructor(message = 'Google Maps Platform Weather API quota reached.') {
-    super(message);
-    this.name = 'WeatherQuotaExceededError';
+  const parts = clean
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length >= 2);
+
+  if (parts.length >= 2) {
+    candidates.add(`${parts[0]}, ${parts[parts.length - 1]}`);
+    candidates.add(parts[0]);
   }
-}
-
-class GoogleWeatherServiceUnavailableError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'GoogleWeatherServiceUnavailableError';
+  for (let i = 1; i < parts.length; i += 1) {
+    candidates.add(parts[i]);
   }
+
+  return Array.from(candidates);
 }
 
 /**
- * Fetches up to 10 days of daily forecast from the Google Maps Platform Weather API.
+ * Resolves a human-readable location string (city, address, or landmark) to coordinates
+ * using the keyless Open-Meteo Geocoding API.
  */
-async function fetchGoogleDailyForecast(
-  apiKey: string,
-  latitude: number,
-  longitude: number
-): Promise<Record<string, DailyForecastRecord>> {
-  const daysByDate: Record<string, DailyForecastRecord> = {};
-  let pageToken: string | undefined;
-  let pagesFetched = 0;
+export async function geocodeLocationOpenMeteo(
+  locationQuery: string
+): Promise<GeocodedLocation | null> {
+  const candidates = buildGeocodingCandidates(locationQuery);
+  for (const candidate of candidates) {
+    const url = new URL('https://geocoding-api.open-meteo.com/v1/search');
+    url.searchParams.set('name', candidate);
+    url.searchParams.set('count', '1');
+    url.searchParams.set('language', 'en');
+    url.searchParams.set('format', 'json');
 
-  do {
-    const url = new URL('https://weather.googleapis.com/v1/forecast/days:lookup');
-    url.searchParams.append('key', apiKey);
-    url.searchParams.append('location.latitude', String(latitude));
-    url.searchParams.append('location.longitude', String(longitude));
-    url.searchParams.append('days', '10');
-    url.searchParams.append('pageSize', '10');
-    if (pageToken) {
-      url.searchParams.append('pageToken', pageToken);
-    }
+    const res = await fetch(url.toString());
+    if (!res.ok) continue;
 
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
-      },
-    });
+    const json = (await res.json().catch(() => null)) as {
+      results?: OpenMeteoGeocodingResult[];
+    } | null;
 
-    const data = (await res.json().catch(() => null)) as GoogleWeatherResponse | null;
-
-    if (res.status === 429 || data?.error?.status === 'RESOURCE_EXHAUSTED') {
-      throw new WeatherQuotaExceededError(
-        data?.error?.message || 'Google Maps Platform Weather quota reached.'
-      );
-    }
-
-    if (!res.ok) {
-      const msg = data?.error?.message || `Weather API error ${res.status}`;
-      if (res.status === 403 || res.status === 400 || res.status === 404) {
-        throw new GoogleWeatherServiceUnavailableError(msg);
-      }
-      throw new Error(msg);
-    }
-
-    const forecastDays = Array.isArray(data?.forecastDays) ? data.forecastDays : [];
-    for (const entry of forecastDays) {
-      const dateKey = toDisplayDateKey(entry.displayDate);
-      if (!dateKey) continue;
-
-      const dayCond = entry.daytimeForecast?.weatherCondition;
-      const nightCond = entry.nighttimeForecast?.weatherCondition;
-      const conditionText =
-        dayCond?.description?.text || nightCond?.description?.text || 'Forecast available';
-      const conditionType = dayCond?.type || nightCond?.type || 'CLEAR';
-      const iconBaseUri = dayCond?.iconBaseUri || nightCond?.iconBaseUri;
-
-      const maxTempC = entry.maxTemperature?.degrees;
-      const minTempC = entry.minTemperature?.degrees;
-      if (typeof maxTempC !== 'number' || typeof minTempC !== 'number') continue;
-
-      const dayPrecip = entry.daytimeForecast?.precipitation?.probability?.percent ?? 0;
-      const nightPrecip = entry.nighttimeForecast?.precipitation?.probability?.percent ?? 0;
-
-      daysByDate[dateKey] = {
-        dateKey,
-        conditionText,
-        conditionType,
-        iconUri: iconBaseUri ? `${iconBaseUri}.svg` : null,
-        maxTempC: Math.round(maxTempC * 10) / 10,
-        minTempC: Math.round(minTempC * 10) / 10,
-        feelsLikeMaxC:
-          typeof entry.feelsLikeMaxTemperature?.degrees === 'number'
-            ? Math.round(entry.feelsLikeMaxTemperature.degrees * 10) / 10
-            : null,
-        feelsLikeMinC:
-          typeof entry.feelsLikeMinTemperature?.degrees === 'number'
-            ? Math.round(entry.feelsLikeMinTemperature.degrees * 10) / 10
-            : null,
-        precipChancePercent: Math.max(dayPrecip, nightPrecip),
-        precipType: entry.daytimeForecast?.precipitation?.probability?.type ?? null,
-        humidityPercent:
-          typeof entry.daytimeForecast?.relativeHumidity === 'number'
-            ? Math.round(entry.daytimeForecast.relativeHumidity)
-            : null,
-        uvIndex:
-          typeof entry.daytimeForecast?.uvIndex === 'number'
-            ? Math.round(entry.daytimeForecast.uvIndex)
-            : null,
-        windKmh: convertWindToKmh(
-          entry.daytimeForecast?.wind?.speed?.value,
-          entry.daytimeForecast?.wind?.speed?.unit
-        ),
-        sunriseIso: entry.sunEvents?.sunriseTime ?? null,
-        sunsetIso: entry.sunEvents?.sunsetTime ?? null,
-        source: 'google',
+    const first = json?.results?.[0];
+    if (
+      first &&
+      typeof first.latitude === 'number' &&
+      typeof first.longitude === 'number'
+    ) {
+      const label = first.name
+        ? first.country_code
+          ? `${first.name}, ${first.country_code}`
+          : first.name
+        : candidate;
+      return {
+        latitude: first.latitude,
+        longitude: first.longitude,
+        resolvedLabel: label,
       };
     }
+  }
 
-    pageToken = data?.nextPageToken;
-    pagesFetched += 1;
-  } while (pageToken && pagesFetched < 3);
-
-  return daysByDate;
+  return null;
 }
 
 /**
- * Extends forecast coverage up to 16 days (or acts as backup when Weather API
- * is not enabled on an API key) using deterministic meteorological data.
+ * Fetches up to 16 days of deterministic daily forecast data using Open-Meteo.
  */
 async function fetchOpenMeteoForecast(
   latitude: number,
@@ -269,7 +153,7 @@ async function fetchOpenMeteoForecast(
 
   const res = await fetch(url.toString());
   if (!res.ok) {
-    throw new Error(`Extended forecast unavailable (${res.status}).`);
+    throw new Error(`Weather forecast unavailable (${res.status}).`);
   }
 
   const json = (await res.json()) as {
@@ -328,56 +212,16 @@ async function fetchOpenMeteoForecast(
 }
 
 export async function fetchForecastForCoordinates(params: {
-  apiKey: string;
   latitude: number;
   longitude: number;
-  neededDateKeys: string[];
 }): Promise<{
   daysByDate: Record<string, DailyForecastRecord>;
   source: WeatherProviderSource;
 }> {
-  const { apiKey, latitude, longitude, neededDateKeys } = params;
-
-  let googleDays: Record<string, DailyForecastRecord> = {};
-  let primarySource: WeatherProviderSource = 'google';
-  let googleUnavailable = !apiKey;
-
-  if (apiKey) {
-    try {
-      googleDays = await fetchGoogleDailyForecast(apiKey, latitude, longitude);
-    } catch (err) {
-      if (err instanceof WeatherQuotaExceededError) {
-        throw err;
-      }
-      if (err instanceof GoogleWeatherServiceUnavailableError) {
-        googleUnavailable = true;
-        primarySource = 'open-meteo';
-      } else {
-        googleUnavailable = true;
-        primarySource = 'open-meteo';
-      }
-    }
-  }
-
-  const missingDates = neededDateKeys.some((d) => !googleDays[d]);
-  if (googleUnavailable || missingDates) {
-    try {
-      const extendedDays = await fetchOpenMeteoForecast(latitude, longitude);
-      return {
-        daysByDate: { ...extendedDays, ...googleDays },
-        source: Object.keys(googleDays).length > 0 ? 'google' : 'open-meteo',
-      };
-    } catch (fallbackErr) {
-      if (Object.keys(googleDays).length > 0) {
-        return { daysByDate: googleDays, source: 'google' };
-      }
-      throw fallbackErr;
-    }
-  }
-
+  const daysByDate = await fetchOpenMeteoForecast(params.latitude, params.longitude);
   return {
-    daysByDate: googleDays,
-    source: primarySource,
+    daysByDate,
+    source: 'open-meteo',
   };
 }
 

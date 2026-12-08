@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { APIProvider } from '@vis.gl/react-google-maps';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   AlertCircle,
@@ -69,8 +68,6 @@ import { SettlementView } from './components/SettlementView';
 import { CreateTripModal, JoinTripModal } from './components/TripModals';
 import { TripWeatherLoader, TripWeatherState } from './components/TripWeatherLoader';
 
-const MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || '';
-
 function ThemeAtmosphereIcon({ themeId }: { themeId: WeatherThemeId }) {
   switch (themeId) {
     case 'sunny':
@@ -100,7 +97,6 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
-  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   // Cloud Firestore state (when signed in)
   const [cloudLoading, setCloudLoading] = useState(false);
@@ -140,12 +136,6 @@ export default function App() {
       setJoinCodeFromUrl(code.toUpperCase());
       setJoinTripOpen(true);
     }
-  }, []);
-
-  useEffect(() => {
-    const handleQuotaExceeded = () => setMapsQuotaExceeded(true);
-    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
-    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
   }, []);
 
   useEffect(() => {
@@ -357,9 +347,15 @@ export default function App() {
       setCalendarToken(res.accessToken);
       return res.accessToken;
     } catch (err) {
-      setErrorBanner(
-        err instanceof Error ? err.message : 'Google sign-in was cancelled or blocked.'
-      );
+      const msg = err instanceof Error ? err.message : 'Google sign-in was cancelled or blocked.';
+      if (msg.includes('auth/unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setErrorBanner(
+          `Sign-in blocked on "${host}" (auth/unauthorized-domain). Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else {
+        setErrorBanner(msg);
+      }
       return null;
     } finally {
       setAuthBusy(false);
@@ -686,7 +682,6 @@ export default function App() {
   };
 
   const tripList = isCloudMode ? cloudTrips : sandboxBundles.map((b) => b.trip);
-  const hasMapsApiKey = Boolean(MAPS_API_KEY);
 
   const activeWeatherState =
     weatherState && activeTrip && weatherState.tripId === activeTrip.id ? weatherState : null;
@@ -702,35 +697,18 @@ export default function App() {
     activeTrip?.ownerId ||
     'local_admin';
 
-  const appShell = (
+  return (
     <div
       style={weatherTheme.cssVars}
       className="min-h-screen ts-shell-bg text-slate-900 flex flex-col"
     >
-      {hasMapsApiKey && activeTrip && (
+      {activeTrip && (
         <TripWeatherLoader
           trip={activeTrip}
           stops={activeStops}
-          apiKey={MAPS_API_KEY}
           retryTick={weatherRetryTick}
           onStateChange={setWeatherState}
         />
-      )}
-      {mapsQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
-            <a
-              href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline font-semibold text-amber-950 hover:text-amber-800"
-            >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
-          </span>
-        </div>
       )}
       <TopBar
         activeTab={activeTab}
@@ -742,7 +720,7 @@ export default function App() {
       />
 
       {/* Workspace Toolbar (below top bar) */}
-      <div className="bg-white/85 backdrop-blur-sm border-b border-slate-200/80">
+      <div className="ts-toolbar-glass backdrop-blur-sm border-b">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-3">
             {tripList.length > 0 && (
@@ -955,7 +933,6 @@ export default function App() {
                 balances={analytics.balances}
                 settlements={analytics.settlements}
                 displayCurrency={displayCurrency}
-                hasMapsApiKey={hasMapsApiKey}
                 nowMs={nowMs}
                 activeTimeZone={activeTimeZone}
                 calendarToken={calendarToken}
@@ -978,7 +955,6 @@ export default function App() {
                 trip={activeTrip}
                 stops={activeStops}
                 isClosed={activeTrip.status === 'closed'}
-                hasMapsApiKey={hasMapsApiKey}
                 nowMs={nowMs}
                 activeTimeZone={activeTimeZone}
                 calendarToken={calendarToken}
@@ -1041,7 +1017,7 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white/85 py-4 mb-14 md:mb-0">
+      <footer className="border-t ts-header-glass py-4 mb-14 md:mb-0">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <span>TripSplit — Deterministic multi-stop route &amp; expense settlement</span>
           <span>All splits, FX conversions, and debt simplification run deterministically</span>
@@ -1052,7 +1028,6 @@ export default function App() {
         open={createTripOpen}
         defaultAdminName={defaultAdminName}
         isSignedIn={Boolean(user)}
-        hasMapsApiKey={hasMapsApiKey}
         onClose={() => setCreateTripOpen(false)}
         onSubmit={handleCreateTrip}
       />
@@ -1144,21 +1119,6 @@ export default function App() {
         </div>
       )}
     </div>
-  );
-
-  if (!hasMapsApiKey) {
-    return appShell;
-  }
-
-  return (
-    <APIProvider
-      apiKey={MAPS_API_KEY}
-      libraries={['routes', 'places', 'marker']}
-      language="en"
-      region="US"
-    >
-      {appShell}
-    </APIProvider>
   );
 }
 

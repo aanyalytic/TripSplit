@@ -18,7 +18,6 @@ import { TripDayWeatherEntry, TripWeatherState } from './TripWeatherLoader';
 
 interface TripWeatherForecastProps {
   weatherState: TripWeatherState | null;
-  hasMapsApiKey: boolean;
   todayDateKey: string;
   onRefresh: () => void;
 }
@@ -69,7 +68,6 @@ function WeatherGlyph({
 
 export function TripWeatherForecast({
   weatherState,
-  hasMapsApiKey,
   todayDateKey,
   onRefresh,
 }: TripWeatherForecastProps) {
@@ -91,20 +89,6 @@ export function TripWeatherForecast({
       prev && days.some((d) => d.dateKey === prev) ? prev : preferred.dateKey
     );
   }, [days, todayDateKey]);
-
-  if (!hasMapsApiKey) {
-    return (
-      <section className="bg-white border border-slate-200 rounded-xl p-5 flex items-start gap-3 text-xs text-slate-600">
-        <CloudSun className="w-5 h-5 text-slate-400 shrink-0 mt-0.5" />
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Daily Trip Weather Forecast</h3>
-          <p className="mt-1">
-            Configure <code className="font-mono">VITE_GOOGLE_MAPS_API_KEY</code> to load real-time daily weather forecasts matched to each stop along your itinerary.
-          </p>
-        </div>
-      </section>
-    );
-  }
 
   const loading = weatherState?.loading ?? true;
   const error = weatherState?.error ?? null;

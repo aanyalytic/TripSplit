@@ -288,7 +288,7 @@ export interface TripVisualTarget {
   exactLocation: string;
   /** Exact scene description when displaying curated local artwork */
   fallbackSceneLocation: string;
-  /** Clean geographic search query sent to Google Places Text Search when API key is available */
+  /** Clean geographic label for the focused stop or destination */
   searchQuery: string;
   /** Curated local travel photograph matching the destination/stop archetype */
   fallbackImageUrl: string;
