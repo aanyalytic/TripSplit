@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { buildRajasthanDemoBundle } from '../lib/demoData';
+import { makeJoinCode, makeSafeId } from '../lib/tripHelpers';
 import {
   GenderOption,
   Trip,
@@ -26,22 +27,9 @@ import {
   TripStop,
 } from '../types/trip';
 
+export { makeJoinCode, makeSafeId };
+
 const SANDBOX_STORAGE_KEY = 'tripsplit_sandbox_bundles_v1';
-
-export function makeSafeId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 10);
-  const ts = Date.now().toString(36);
-  return `${prefix}_${ts}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-}
-
-export function makeJoinCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = 'TRP';
-  for (let i = 0; i < 5; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
 
 function clampStr(val: string | undefined | null, maxLen: number, fallback = ''): string {
   const str = (val ?? fallback).trim();

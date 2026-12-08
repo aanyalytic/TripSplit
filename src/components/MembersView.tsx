@@ -18,7 +18,7 @@ import {
   Trip,
   TripMember,
 } from '../types/trip';
-import { makeSafeId } from '../services/tripService';
+import { formatAppErrorMessage, makeSafeId } from '../lib/tripHelpers';
 import { AccessibleModal } from './AccessibleModal';
 
 interface MembersViewProps {
@@ -148,7 +148,7 @@ export function MembersView({
       setEditingMember(null);
       setAddOpen(false);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to save member.');
+      setActionError(formatAppErrorMessage(err, 'Unable to save member.'));
     } finally {
       setSaving(false);
     }
@@ -170,7 +170,7 @@ export function MembersView({
       );
       setLeavingMember(null);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update member status.');
+      setActionError(formatAppErrorMessage(err, 'Unable to update member status.'));
     } finally {
       setSaving(false);
     }
@@ -182,7 +182,7 @@ export function MembersView({
     try {
       await onSaveMember({ ...member, isActive: true, leftAt: '' }, false);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to reactivate member.');
+      setActionError(formatAppErrorMessage(err, 'Unable to reactivate member.'));
     } finally {
       setSaving(false);
     }
@@ -198,7 +198,7 @@ export function MembersView({
         false
       );
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to update member role.');
+      setActionError(formatAppErrorMessage(err, 'Unable to update member role.'));
     } finally {
       setSaving(false);
     }
@@ -210,7 +210,7 @@ export function MembersView({
     try {
       await onDeleteMember(memberId);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to remove member.');
+      setActionError(formatAppErrorMessage(err, 'Unable to remove member.'));
     } finally {
       setDeletingId(null);
     }
@@ -275,7 +275,7 @@ export function MembersView({
             onClick={() => handleCopy(trip.joinCode, 'code')}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg min-h-[40px]"
           >
-            {copiedCode ? <Check className="w-3.5 h-3.5 text-green-700" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedCode ? <Check className="w-3.5 h-3.5 text-green-700" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
             {copiedCode ? 'Copied Code' : 'Copy Code'}
           </button>
           <button
@@ -283,7 +283,7 @@ export function MembersView({
             onClick={() => handleCopy(shareUrl, 'link')}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg min-h-[40px]"
           >
-            {copiedLink ? <Check className="w-3.5 h-3.5 text-green-700" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedLink ? <Check className="w-3.5 h-3.5 text-green-700" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
             {copiedLink ? 'Copied Link' : 'Copy Invite Link'}
           </button>
           {isAdmin && !isClosed && (
@@ -292,7 +292,7 @@ export function MembersView({
               onClick={openAddMemberModal}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white ts-accent-bg ts-press rounded-lg min-h-[40px]"
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
               Add Member
             </button>
           )}
@@ -338,7 +338,7 @@ export function MembersView({
       {/* Member Groups */}
       {members.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-2">
-          <Users className="w-8 h-8 text-slate-400 mx-auto" />
+          <Users className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
           <p className="text-sm font-semibold text-slate-900">No members in this trip yet</p>
         </div>
       ) : (
@@ -403,7 +403,7 @@ export function MembersView({
                           onClick={() => openEditMemberModal(m)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg min-h-[36px]"
                         >
-                          <Edit3 className="w-3.5 h-3.5" />
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                           Edit
                         </button>
                         <button
@@ -412,7 +412,7 @@ export function MembersView({
                           onClick={() => handleToggleRole(m)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg min-h-[36px]"
                         >
-                          <Shield className="w-3.5 h-3.5" />
+                          <Shield className="w-3.5 h-3.5" aria-hidden="true" />
                           {m.role === 'admin' ? 'Make Member' : 'Make Admin'}
                         </button>
 
@@ -426,7 +426,7 @@ export function MembersView({
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg min-h-[36px]"
                           >
-                            <UserMinus className="w-3.5 h-3.5" />
+                            <UserMinus className="w-3.5 h-3.5" aria-hidden="true" />
                             Mark Left
                           </button>
                         ) : (

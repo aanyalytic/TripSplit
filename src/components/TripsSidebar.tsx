@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronLeft,
@@ -28,6 +28,14 @@ interface TripsSidebarProps {
   onLoadDemoTrip: () => Promise<void>;
 }
 
+const DRAWER_FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  'a[href]',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
+
 export function TripsSidebar({
   trips,
   activeTripId,
@@ -46,16 +54,58 @@ export function TripsSidebar({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const frameId = window.requestAnimationFrame(() => {
+      const drawerEl = drawerRef.current;
+      if (!drawerEl) return;
+      const first = drawerEl.querySelector<HTMLElement>(DRAWER_FOCUSABLE_SELECTOR);
+      if (first) first.focus();
+      else drawerEl.focus();
+    });
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseMobile();
+        return;
+      }
+      if (e.key === 'Tab') {
+        const drawerEl = drawerRef.current;
+        if (!drawerEl) return;
+        const focusable = Array.from(
+          drawerEl.querySelectorAll<HTMLElement>(DRAWER_FOCUSABLE_SELECTOR)
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !drawerEl.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !drawerEl.contains(document.activeElement))) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      if (previousFocusRef.current?.isConnected) {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [mobileOpen, onCloseMobile]);
 
   const handleConfirmDelete = async (trip: Trip) => {
@@ -95,7 +145,11 @@ export function TripsSidebar({
           onClick={mobileOpen ? onCloseMobile : onToggleDesktopCollapse}
           className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press shrink-0"
         >
-          {mobileOpen ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          {mobileOpen ? (
+            <X className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          )}
         </button>
       </div>
 
@@ -108,7 +162,7 @@ export function TripsSidebar({
           }}
           className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white ts-accent-bg rounded-lg ts-press min-h-[38px]"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           Plan New Trip
         </button>
       </div>
@@ -116,7 +170,7 @@ export function TripsSidebar({
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
         {trips.length === 0 ? (
           <div className="py-8 px-3 text-center space-y-2.5">
-            <MapPin className="w-6 h-6 ts-accent-text mx-auto opacity-80" />
+            <MapPin className="w-6 h-6 ts-accent-text mx-auto opacity-80" aria-hidden="true" />
             <p className="text-xs text-slate-500">No saved trips yet.</p>
             <button
               type="button"
@@ -124,7 +178,7 @@ export function TripsSidebar({
               onClick={handleLoadDemo}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg ts-press"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
               {loadingDemo ? 'Loading...' : 'Load Demo Trip'}
             </button>
           </div>
@@ -228,7 +282,7 @@ export function TripsSidebar({
           }}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 ts-press"
         >
-          <Home className="w-3.5 h-3.5" />
+          <Home className="w-3.5 h-3.5" aria-hidden="true" />
           Opening Page
         </button>
 
@@ -238,7 +292,7 @@ export function TripsSidebar({
           onClick={handleLoadDemo}
           className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 ts-press"
         >
-          <RotateCcw className="w-3 h-3" />
+          <RotateCcw className="w-3 h-3" aria-hidden="true" />
           {isCloudMode ? 'Demo' : 'Reset Demo'}
         </button>
       </div>
@@ -266,10 +320,12 @@ export function TripsSidebar({
             className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
           />
           <aside
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Saved trips drawer"
-            className="relative z-10 w-[290px] max-w-[85vw] h-full p-3"
+            tabIndex={-1}
+            className="relative z-10 w-[290px] max-w-[85vw] h-full p-3 focus:outline-none"
           >
             {sidebarContent}
           </aside>

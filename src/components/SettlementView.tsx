@@ -1,4 +1,5 @@
-import { ArrowRight, CheckCircle2, Lock, Unlock } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, ArrowRight, CheckCircle2, Lock, Unlock, X } from 'lucide-react';
 import {
   CategorySpend,
   DaySpend,
@@ -8,6 +9,7 @@ import {
   Trip,
 } from '../types/trip';
 import { convertCurrency, formatMoney } from '../lib/currency';
+import { formatAppErrorMessage } from '../lib/tripHelpers';
 import { WeatherTheme } from '../lib/weatherTheme';
 
 interface SettlementViewProps {
@@ -46,6 +48,9 @@ export function SettlementView({
   customRates,
   onToggleTripStatus,
 }: SettlementViewProps) {
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
+
   const fmt = (amountInBase: number) => {
     const converted = convertCurrency(amountInBase, trip.baseCurrency, displayCurrency, customRates);
     return formatMoney(converted, displayCurrency);
@@ -77,15 +82,48 @@ export function SettlementView({
     });
   })();
 
+  const handleStatusClick = async () => {
+    if (togglingStatus) return;
+    setTogglingStatus(true);
+    setStatusError(null);
+    try {
+      await onToggleTripStatus();
+    } catch (err) {
+      setStatusError(formatAppErrorMessage(err, 'Unable to update trip status.'));
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {statusError && (
+        <div
+          role="alert"
+          className="p-3 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between gap-2 text-xs text-red-800"
+        >
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {statusError}
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss settlement error"
+            onClick={() => setStatusError(null)}
+            className="text-red-700 hover:text-red-900 p-1"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* Status Banner & Close/Reopen Trip CTA */}
       <div
         style={{ background: weatherTheme.heroGlowGradient }}
         className="border border-slate-200 rounded-xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ts-card"
       >
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
+          <div className="flex items-center gap-2 text-xs text-slate-600">
             <span className={trip.status === 'closed' ? 'text-slate-900 font-semibold' : 'ts-accent-text font-semibold'}>
               {trip.status === 'closed' ? 'Trip Closed & Finalized' : 'Live Settlement Preview'}
             </span>
@@ -95,7 +133,7 @@ export function SettlementView({
           <h2 className="text-lg font-semibold text-slate-900">
             Group Balances &amp; Final Settlement Report
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Total Cost: <span className="font-mono tabular-nums font-semibold text-slate-900">{fmt(totalSpendBase)}</span> · Per-Person Average:{' '}
             <span className="font-mono tabular-nums font-semibold text-slate-900">{fmt(perPersonAvg)}</span>
           </p>
@@ -104,8 +142,9 @@ export function SettlementView({
         {isAdmin && (
           <button
             type="button"
-            onClick={onToggleTripStatus}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg transition-colors min-h-[42px] shrink-0 ts-press ${
+            disabled={togglingStatus}
+            onClick={() => void handleStatusClick()}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg transition-colors min-h-[42px] shrink-0 ts-press disabled:opacity-60 ${
               trip.status === 'active'
                 ? 'bg-slate-900 hover:bg-slate-800 text-white'
                 : 'bg-white border border-slate-300 hover:bg-slate-50 text-slate-800'
@@ -113,13 +152,13 @@ export function SettlementView({
           >
             {trip.status === 'active' ? (
               <>
-                <Lock className="w-3.5 h-3.5" />
-                Close Trip &amp; Finalize Settlement
+                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                {togglingStatus ? 'Closing...' : 'Close Trip & Finalize Settlement'}
               </>
             ) : (
               <>
-                <Unlock className="w-3.5 h-3.5" />
-                Reopen Trip for Edits
+                <Unlock className="w-3.5 h-3.5" aria-hidden="true" />
+                {togglingStatus ? 'Reopening...' : 'Reopen Trip for Edits'}
               </>
             )}
           </button>
@@ -140,7 +179,7 @@ export function SettlementView({
 
           {settlements.length === 0 ? (
             <div className="py-8 text-center space-y-2 border border-dashed border-slate-200 rounded-lg">
-              <CheckCircle2 className="w-7 h-7 text-green-700 mx-auto" />
+              <CheckCircle2 className="w-7 h-7 text-green-700 mx-auto" aria-hidden="true" />
               <p className="text-sm font-medium text-slate-900">Everyone is settled up</p>
               <p className="text-xs text-slate-500">No pending transfers between members.</p>
             </div>
@@ -153,7 +192,8 @@ export function SettlementView({
                 >
                   <div className="flex items-center gap-2 text-sm min-w-0">
                     <span className="font-semibold text-slate-900 truncate">{tx.fromName}</span>
-                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                    <span className="sr-only">pays</span>
                     <span className="font-semibold ts-accent-text truncate">{tx.toName}</span>
                   </div>
                   <div className="text-right shrink-0">
@@ -179,7 +219,7 @@ export function SettlementView({
               <h3 className="text-base font-semibold text-slate-900">Paid vs. Consumed by Member</h3>
               <p className="text-xs text-slate-500">Comparing out-of-pocket payments against actual share consumed</p>
             </div>
-            <div className="flex items-center gap-4 text-xs text-slate-600">
+            <div className="flex items-center gap-4 text-xs text-slate-600" aria-hidden="true">
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="w-3 h-3 rounded-sm inline-block"
@@ -205,7 +245,11 @@ export function SettlementView({
                       Paid {fmt(b.paid)} · Share {fmt(b.consumed)}
                     </span>
                   </div>
-                  <div className="space-y-1">
+                  <div
+                    role="img"
+                    aria-label={`${b.memberName} paid ${fmt(b.paid)} and consumed ${fmt(b.consumed)}`}
+                    className="space-y-1"
+                  >
                     <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
@@ -242,7 +286,12 @@ export function SettlementView({
             <p className="text-sm text-slate-500 py-8 text-center">No expenses recorded yet.</p>
           ) : (
             <div className="flex flex-col sm:flex-row items-center gap-6">
-              <svg viewBox="0 0 140 140" className="w-36 h-36 shrink-0 -rotate-90" aria-label="Category spend chart">
+              <svg
+                role="img"
+                viewBox="0 0 140 140"
+                className="w-36 h-36 shrink-0 -rotate-90"
+                aria-label={`Category spend chart totaling ${fmt(totalSpendBase)}`}
+              >
                 <circle
                   cx="70"
                   cy="70"
@@ -272,6 +321,7 @@ export function SettlementView({
                   <li key={cat.category} className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span
+                        aria-hidden="true"
                         className="w-2.5 h-2.5 rounded-sm shrink-0"
                         style={{ backgroundColor: cat.color }}
                       />
@@ -308,7 +358,11 @@ export function SettlementView({
                     <div className="col-span-3 sm:col-span-2 font-mono tabular-nums text-slate-600">
                       {day.label}
                     </div>
-                    <div className="col-span-6 sm:col-span-7 h-5 bg-slate-100 rounded overflow-hidden">
+                    <div
+                      role="img"
+                      aria-label={`${day.label} spend ${fmt(day.amount)}`}
+                      className="col-span-6 sm:col-span-7 h-5 bg-slate-100 rounded overflow-hidden"
+                    >
                       <div
                         className="h-full rounded transition-all duration-500"
                         style={{

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
@@ -10,8 +10,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import {
-  FoodPreference,
-  LuxuryTier,
   MemberBalance,
   SettlementTransaction,
   Trip,
@@ -19,14 +17,11 @@ import {
   TripStop,
 } from '../types/trip';
 import { convertCurrency, formatMoney } from '../lib/currency';
-import {
-  estimateUpfrontBills,
-  FOOD_PREFERENCE_LABELS,
-  LUXURY_TIER_LABELS,
-} from '../lib/estimator';
+import { estimateUpfrontBills } from '../lib/estimator';
 import { computeTripDateProgress, getLiveClockSnapshot } from '../lib/dateProgress';
 import { resolveTripVisualTarget } from '../lib/destinationVisuals';
 import { formatDurationMinutes, validateStopTimeline } from '../lib/routeEngine';
+import { formatAppErrorMessage } from '../lib/tripHelpers';
 import { WeatherTheme } from '../lib/weatherTheme';
 import { formatTemp } from '../services/weatherService';
 import { ActiveTab } from './TopBar';
@@ -34,6 +29,7 @@ import { DestinationCorridorVisual } from './DestinationCorridorVisual';
 import { TripWeatherForecast } from './TripWeatherForecast';
 import { TripWeatherState } from './TripWeatherLoader';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
+import { UpfrontEstimatorPanel } from './UpfrontEstimatorPanel';
 
 type OverviewSubTab = 'pulse' | 'estimator' | 'weather';
 
@@ -82,12 +78,31 @@ export function OverviewView({
   const [destinationDraft, setDestinationDraft] = useState(trip.destination);
   const [destInputValid, setDestInputValid] = useState(true);
   const [savingDestination, setSavingDestination] = useState(false);
+  const [destError, setDestError] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const tabRefs = useRef<Partial<Record<OverviewSubTab, HTMLButtonElement | null>>>({});
+
+  const OVERVIEW_TABS: OverviewSubTab[] = ['pulse', 'estimator', 'weather'];
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: OverviewSubTab) => {
+    const idx = OVERVIEW_TABS.indexOf(current);
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % OVERVIEW_TABS.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + OVERVIEW_TABS.length) % OVERVIEW_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = OVERVIEW_TABS.length - 1;
+    if (nextIdx !== -1) {
+      e.preventDefault();
+      const target = OVERVIEW_TABS[nextIdx];
+      setSubTab(target);
+      tabRefs.current[target]?.focus();
+    }
+  };
 
   useEffect(() => {
     setDestinationDraft(trip.destination);
     setDestInputValid(true);
     setEditingDestination(false);
+    setDestError(null);
   }, [trip.id, trip.destination]);
 
   const liveClock = getLiveClockSnapshot(nowMs, activeTimeZone);
@@ -152,7 +167,7 @@ export function OverviewView({
                   className="inline-flex items-center gap-1 ts-accent-text hover:underline font-medium ts-press"
                   title="Alter final trip destination"
                 >
-                  <Edit3 className="w-3 h-3" />
+                  <Edit3 className="w-3 h-3" aria-hidden="true" />
                   Change destination
                 </button>
               )}
@@ -183,9 +198,12 @@ export function OverviewView({
                     return;
                   }
                   setSavingDestination(true);
+                  setDestError(null);
                   try {
                     await onUpdateTripDestination(clean);
                     setEditingDestination(false);
+                  } catch (err) {
+                    setDestError(formatAppErrorMessage(err, 'Unable to update destination.'));
                   } finally {
                     setSavingDestination(false);
                   }
@@ -219,11 +237,17 @@ export function OverviewView({
                   onClick={() => {
                     setDestinationDraft(trip.destination);
                     setEditingDestination(false);
+                    setDestError(null);
                   }}
                   className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
                 >
                   Cancel
                 </button>
+                {destError && (
+                  <p role="alert" className="w-full text-[11px] font-medium text-red-700">
+                    {destError}
+                  </p>
+                )}
               </form>
             )}
 
@@ -245,7 +269,7 @@ export function OverviewView({
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white ts-accent-bg ts-press rounded-xl min-h-[44px] shadow-sm"
             >
               Manage Expenses
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -259,7 +283,7 @@ export function OverviewView({
               onClick={() => setSubTab('estimator')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium ts-accent-text ts-soft-surface border hover:opacity-90 ts-press rounded-xl min-h-[44px]"
             >
-              <Calculator className="w-4 h-4" />
+              <Calculator className="w-4 h-4" aria-hidden="true" />
               Upfront Estimator
             </button>
           </div>
@@ -281,7 +305,7 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-500">Total Group Spend</p>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </div>
           <p className="text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {fmt(totalSpendBase)}
@@ -296,7 +320,7 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-500">Avg Spend / Traveler</p>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </div>
           <p className="text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {fmt(perPersonAvg)}
@@ -311,7 +335,7 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-500">Route Stops &amp; Transit</p>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </div>
           <p className="text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {stops.length} stops
@@ -328,7 +352,7 @@ export function OverviewView({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-500">Settlement Payments</p>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </div>
           <p className="text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums">
             {settlements.length}
@@ -347,45 +371,66 @@ export function OverviewView({
           className="inline-flex items-center gap-1 p-1 ts-tab-track rounded-xl self-start"
         >
           <button
+            ref={(el) => {
+              tabRefs.current.pulse = el;
+            }}
+            id="overview-tab-pulse"
             type="button"
             role="tab"
             aria-selected={subTab === 'pulse'}
+            aria-controls="overview-panel-pulse"
+            tabIndex={subTab === 'pulse' ? 0 : -1}
             onClick={() => setSubTab('pulse')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'pulse')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
               subTab === 'pulse'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 ts-accent-text" />
+            <Sparkles className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
             Trip Pulse
           </button>
           <button
+            ref={(el) => {
+              tabRefs.current.estimator = el;
+            }}
+            id="overview-tab-estimator"
             type="button"
             role="tab"
             aria-selected={subTab === 'estimator'}
+            aria-controls="overview-panel-estimator"
+            tabIndex={subTab === 'estimator' ? 0 : -1}
             onClick={() => setSubTab('estimator')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'estimator')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
               subTab === 'estimator'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Calculator className="w-3.5 h-3.5 ts-accent-text" />
+            <Calculator className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
             Upfront Estimator
           </button>
           <button
+            ref={(el) => {
+              tabRefs.current.weather = el;
+            }}
+            id="overview-tab-weather"
             type="button"
             role="tab"
             aria-selected={subTab === 'weather'}
+            aria-controls="overview-panel-weather"
+            tabIndex={subTab === 'weather' ? 0 : -1}
             onClick={() => setSubTab('weather')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'weather')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
               subTab === 'weather'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <CloudSun className="w-3.5 h-3.5 ts-accent-text" />
+            <CloudSun className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
             Weather Forecast
           </button>
         </div>
@@ -401,14 +446,21 @@ export function OverviewView({
 
       {/* Sub-tab 1: Trip Pulse */}
       {subTab === 'pulse' && (
-        <div key="pulse" className="space-y-6 tab-panel-enter">
+        <div
+          key="pulse"
+          id="overview-panel-pulse"
+          role="tabpanel"
+          aria-labelledby="overview-tab-pulse"
+          tabIndex={0}
+          className="space-y-6 tab-panel-enter focus:outline-none"
+        >
           {/* Trip Progress + Quick Weather & Budget Snapshot */}
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-5 ts-card">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-semibold ts-accent-text">
-                    <Clock className="w-3.5 h-3.5" />
+                    <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Trip Progress</span>
                   </div>
                   <p className="text-xl font-bold text-slate-900 font-mono tabular-nums">
@@ -569,7 +621,7 @@ export function OverviewView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-semibold ts-accent-text">
-                      <Calculator className="w-3.5 h-3.5" />
+                      <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Upfront Budget Forecast</span>
                     </div>
                     <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
@@ -597,7 +649,7 @@ export function OverviewView({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-1.5 text-xs font-semibold ts-accent-text">
-                      <CloudSun className="w-3.5 h-3.5" />
+                      <CloudSun className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Destination Weather</span>
                     </div>
                     <p className="text-base font-bold text-slate-900 mt-1">
@@ -729,7 +781,7 @@ export function OverviewView({
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-slate-900 truncate">{stop.name}</p>
                           <p className="text-xs text-slate-500 flex items-center gap-1.5 truncate">
-                            <MapPin className="w-3 h-3 shrink-0" />
+                            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
                             <span className="truncate">{stop.location}</span>
                             <span aria-hidden="true">·</span>
                             <span className="capitalize">{stop.stopType}</span>
@@ -746,176 +798,35 @@ export function OverviewView({
 
       {/* Sub-tab 2: Dedicated Upfront Estimator */}
       {subTab === 'estimator' && (
-        <section key="estimator" className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5 ts-card tab-panel-enter">
-          <div className="border-b border-slate-200 pb-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <Calculator className="w-5 h-5 ts-accent-text mt-0.5 shrink-0" />
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">
-                    Upfront Estimated Bill Per Person
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Location-, path-, and travel-mode-adjusted budget forecast for {estimate.days} days / {estimate.nights} nights, prorated by each traveler&apos;s join &amp; exit dates, stay tier, food preference, and extras.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSubTab('pulse')}
-                className="text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap self-start ts-press"
-              >
-                ← Back to Trip Pulse
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 ts-soft-surface border rounded-xl px-4 py-3 text-xs">
-              <div className="min-w-0">
-                <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
-                  Region Cost Index
-                </span>
-                <span className="font-medium text-slate-900 block truncate">
-                  {estimate.benchmark.regionLabel}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
-                  Trip Path &amp; Mode
-                </span>
-                <span
-                  className="font-medium text-slate-900 block truncate"
-                  title={`${estimate.benchmark.pathSummary} · ${estimate.benchmark.modeLabel}`}
-                >
-                  {estimate.benchmark.pathSummary} · {estimate.benchmark.modeLabel}
-                </span>
-              </div>
-              <div className="min-w-0 md:text-right">
-                <span className="text-slate-500 uppercase tracking-wider text-[10px] font-semibold block">
-                  Baseline Benchmark
-                </span>
-                <span className="font-mono tabular-nums font-semibold ts-accent-text block truncate">
-                  Stay {fmt(estimate.benchmark.stayRatesPerNightBase.standard)}/N · Veg {fmt(estimate.benchmark.foodRatesPerDayBase.veg)}/D
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 text-xs text-slate-500 text-left">
-                  <th className="pb-2.5 font-medium">Traveler</th>
-                  <th className="pb-2.5 font-medium">Stay Luxury Tier</th>
-                  <th className="pb-2.5 font-medium">Food Preference</th>
-                  <th className="pb-2.5 font-medium text-right">Stay</th>
-                  <th className="pb-2.5 font-medium text-right">Food</th>
-                  <th className="pb-2.5 font-medium text-right">Extras ({trip.baseCurrency})</th>
-                  <th className="pb-2.5 font-medium text-right">Estimated Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {estimate.memberEstimates.map((row) => {
-                  const member = members.find((m) => m.id === row.memberId);
-                  return (
-                    <tr key={row.memberId} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 pr-3 font-medium text-slate-900 whitespace-nowrap">
-                        <div>{row.memberName}</div>
-                        {(row.days < estimate.days || (member && !member.isActive)) && (
-                          <div className="text-[11px] font-normal text-amber-700 font-mono tabular-nums">
-                            {row.days === 0
-                              ? 'Outside trip dates'
-                              : `${member && !member.isActive ? 'Left · ' : ''}Prorated: ${row.nights}N / ${row.days}D`}
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 pr-3">
-                        <select
-                          aria-label={`Stay luxury tier for ${row.memberName}`}
-                          value={row.luxuryTier}
-                          onChange={(e) =>
-                            onUpdateMemberPreference(row.memberId, {
-                              luxuryTier: e.target.value as LuxuryTier,
-                            })
-                          }
-                          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg ts-input"
-                        >
-                          {(Object.keys(LUXURY_TIER_LABELS) as LuxuryTier[]).map((tier) => (
-                            <option key={tier} value={tier}>
-                              {LUXURY_TIER_LABELS[tier]}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 pr-3">
-                        <select
-                          aria-label={`Food preference for ${row.memberName}`}
-                          value={row.foodPreference}
-                          onChange={(e) =>
-                            onUpdateMemberPreference(row.memberId, {
-                              foodPreference: e.target.value as FoodPreference,
-                            })
-                          }
-                          className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg ts-input"
-                        >
-                          {(Object.keys(FOOD_PREFERENCE_LABELS) as FoodPreference[]).map((pref) => (
-                            <option key={pref} value={pref}>
-                              {FOOD_PREFERENCE_LABELS[pref]}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700">
-                        <div>{fmt(row.stayCost)}</div>
-                        <div className="text-[11px] text-slate-600">
-                          {row.nights} {row.nights === 1 ? 'night' : 'nights'} · {fmt(row.stayRatePerNight)}/N
-                        </div>
-                      </td>
-                      <td className="py-3 px-2 text-right font-mono tabular-nums text-slate-700">
-                        <div>{fmt(row.foodCost)}</div>
-                        <div className="text-[11px] text-slate-600">
-                          {row.days} {row.days === 1 ? 'day' : 'days'} · {fmt(row.foodRatePerDay)}/D
-                        </div>
-                      </td>
-                      <td className="py-3 px-2 text-right">
-                        <input
-                          aria-label={`Extra budget requirements for ${row.memberName}`}
-                          type="number"
-                          min={0}
-                          step={100}
-                          value={member?.extraCost ?? row.extraCost}
-                          onChange={(e) =>
-                            onUpdateMemberPreference(row.memberId, {
-                              extraCost: Math.max(0, Number(e.target.value) || 0),
-                            })
-                          }
-                          className="w-24 px-2 py-1 text-right text-xs font-mono tabular-nums border border-slate-300 rounded-lg ts-input"
-                        />
-                      </td>
-                      <td className="py-3 pl-2 text-right font-mono tabular-nums font-bold text-slate-900">
-                        {fmt(row.totalEstimated)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-slate-200 bg-slate-50/80">
-                  <td colSpan={6} className="py-3 px-3 text-xs font-semibold text-slate-700">
-                    Total Group Estimated Budget
-                  </td>
-                  <td className="py-3 pl-2 pr-1 text-right font-mono tabular-nums text-sm font-bold ts-accent-text">
-                    {fmt(estimate.groupTotalEstimated)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </section>
+        <div
+          id="overview-panel-estimator"
+          role="tabpanel"
+          aria-labelledby="overview-tab-estimator"
+          tabIndex={0}
+          className="focus:outline-none"
+        >
+          <UpfrontEstimatorPanel
+            trip={trip}
+            members={members}
+            displayCurrency={displayCurrency}
+            customRates={customRates}
+            estimate={estimate}
+            onUpdateMemberPreference={onUpdateMemberPreference}
+            onBackToPulse={() => setSubTab('pulse')}
+          />
+        </div>
       )}
 
       {/* Sub-tab 3: Daily Trip Weather Forecast */}
       {subTab === 'weather' && (
-        <div key="weather" className="space-y-6 tab-panel-enter">
+        <div
+          key="weather"
+          id="overview-panel-weather"
+          role="tabpanel"
+          aria-labelledby="overview-tab-weather"
+          tabIndex={0}
+          className="space-y-6 tab-panel-enter focus:outline-none"
+        >
           <TripWeatherForecast
             weatherState={weatherState}
             todayDateKey={liveClock.todayDateKey}

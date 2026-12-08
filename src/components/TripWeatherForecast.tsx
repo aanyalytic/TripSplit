@@ -46,24 +46,24 @@ function WeatherGlyph({
 
   const upper = conditionType.toUpperCase();
   if (upper.includes('THUNDER')) {
-    return <CloudLightning className="w-7 h-7 text-amber-600 shrink-0" />;
+    return <CloudLightning className="w-7 h-7 text-amber-600 shrink-0" aria-hidden="true" />;
   }
   if (upper.includes('RAIN') || upper.includes('SHOWER')) {
-    return <CloudRain className="w-7 h-7 text-sky-600 shrink-0" />;
+    return <CloudRain className="w-7 h-7 text-sky-600 shrink-0" aria-hidden="true" />;
   }
   if (upper.includes('SNOW')) {
-    return <CloudSnow className="w-7 h-7 text-sky-500 shrink-0" />;
+    return <CloudSnow className="w-7 h-7 text-sky-500 shrink-0" aria-hidden="true" />;
   }
   if (upper.includes('FOG') || upper.includes('MIST')) {
-    return <CloudFog className="w-7 h-7 text-slate-500 shrink-0" />;
+    return <CloudFog className="w-7 h-7 text-slate-500 shrink-0" aria-hidden="true" />;
   }
   if (upper.includes('PARTLY') || upper.includes('MOSTLY_CLEAR')) {
-    return <CloudSun className="w-7 h-7 text-amber-500 shrink-0" />;
+    return <CloudSun className="w-7 h-7 text-amber-500 shrink-0" aria-hidden="true" />;
   }
   if (upper.includes('CLOUD') || upper.includes('OVERCAST')) {
-    return <Cloud className="w-7 h-7 text-slate-500 shrink-0" />;
+    return <Cloud className="w-7 h-7 text-slate-500 shrink-0" aria-hidden="true" />;
   }
-  return <Sun className="w-7 h-7 text-amber-500 shrink-0" />;
+  return <Sun className="w-7 h-7 text-amber-500 shrink-0" aria-hidden="true" />;
 }
 
 const EMPTY_WEATHER_DAYS: TripDayWeatherEntry[] = [];
@@ -102,7 +102,7 @@ export function TripWeatherForecast({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
           <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-            <CloudSun className="w-4 h-4 ts-accent-text" />
+            <CloudSun className="w-4 h-4 ts-accent-text" aria-hidden="true" />
             Daily Trip Weather Forecast
           </h3>
           <p className="text-xs text-slate-500">
@@ -111,9 +111,10 @@ export function TripWeatherForecast({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg text-xs">
+          <div role="group" aria-label="Temperature unit" className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg text-xs">
             <button
               type="button"
+              aria-pressed={unit === 'C'}
               onClick={() => setUnit('C')}
               className={`px-2.5 py-1 rounded-md font-medium transition-colors ts-press ${
                 unit === 'C' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -123,6 +124,7 @@ export function TripWeatherForecast({
             </button>
             <button
               type="button"
+              aria-pressed={unit === 'F'}
               onClick={() => setUnit('F')}
               className={`px-2.5 py-1 rounded-md font-medium transition-colors ts-press ${
                 unit === 'F' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
@@ -138,15 +140,15 @@ export function TripWeatherForecast({
             onClick={onRefresh}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors ts-press"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             Refresh
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2 text-xs text-amber-900">
-          <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+        <div role="alert" className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2 text-xs text-amber-900">
+          <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -177,6 +179,7 @@ export function TripWeatherForecast({
                 <button
                   key={`${day.dayNumber}-${day.dateKey}`}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedDayKey(day.dateKey)}
                   className={`text-left rounded-xl border p-3.5 flex flex-col justify-between space-y-3 ts-card ts-press ${
                     isSelected
@@ -205,7 +208,7 @@ export function TripWeatherForecast({
                       className="text-xs font-medium ts-accent-text flex items-center gap-1 truncate"
                       title={day.locationQuery}
                     >
-                      <MapPin className="w-3 h-3 shrink-0" />
+                      <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
                       <span className="truncate">{day.resolvedLocationLabel}</span>
                     </p>
                   </div>
@@ -234,18 +237,18 @@ export function TripWeatherForecast({
                       <div className="pt-2 border-t border-slate-200/80 space-y-1.5 text-[11px] text-slate-600 w-full">
                         <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
                           <span className="inline-flex items-center gap-1" title="Precipitation chance">
-                            <Droplets className="w-3 h-3 text-sky-600" />
+                            <Droplets className="w-3 h-3 text-sky-600" aria-hidden="true" />
                             {f.precipChancePercent}%
                           </span>
                           {f.windKmh !== null && (
                             <span className="inline-flex items-center gap-1" title="Wind speed">
-                              <Wind className="w-3 h-3 text-slate-500" />
+                              <Wind className="w-3 h-3 text-slate-500" aria-hidden="true" />
                               {f.windKmh} km/h
                             </span>
                           )}
                           {f.uvIndex !== null && (
                             <span className="inline-flex items-center gap-1" title="UV Index">
-                              <Sun className="w-3 h-3 text-amber-500" />
+                              <Sun className="w-3 h-3 text-amber-500" aria-hidden="true" />
                               UV {f.uvIndex}
                             </span>
                           )}

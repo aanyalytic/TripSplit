@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import openingHorizonImg from '../assets/images/opening_trip_horizon_1796725134732.jpg';
 import { WORLD_CURRENCIES } from '../lib/currency';
-import { addDaysYmd, canDeleteTrip, shortPlaceName } from '../lib/tripHelpers';
+import { addDaysYmd, canDeleteTrip, formatAppErrorMessage, shortPlaceName } from '../lib/tripHelpers';
 import { GenderOption, Trip } from '../types/trip';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
@@ -124,7 +124,7 @@ export function OpeningPage({
         adminGender,
       });
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unable to create trip.');
+      setFormError(formatAppErrorMessage(err, 'Unable to create trip.'));
     } finally {
       setSubmitting(false);
     }
@@ -200,7 +200,7 @@ export function OpeningPage({
                   onClick={onSignOut}
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press whitespace-nowrap shrink-0 min-h-[38px]"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
                   Sign out
                 </button>
               </div>
@@ -439,7 +439,7 @@ export function OpeningPage({
                     onClick={onOpenJoinModal}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press min-h-[42px] whitespace-nowrap shrink-0"
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
+                    <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                     Join with Code
                   </button>
 
@@ -449,7 +449,7 @@ export function OpeningPage({
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white ts-accent-bg ts-press disabled:opacity-50 rounded-lg min-h-[42px] whitespace-nowrap shrink-0 shadow-sm"
                   >
                     <span>{submitting ? 'Creating Trip...' : 'Create & Open Trip'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -474,7 +474,7 @@ export function OpeningPage({
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center">
-                  <Compass className="w-10 h-10 text-white/80" />
+                  <Compass className="w-10 h-10 text-white/80" aria-hidden="true" />
                 </div>
               )}
               <div
@@ -496,7 +496,7 @@ export function OpeningPage({
                   onClick={handleLoadDemo}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/25 rounded-lg ts-press whitespace-nowrap shrink-0"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                   {loadingDemo ? 'Loading...' : isCloudMode ? 'Load Demo' : 'Restore Demo'}
                 </button>
               </div>
@@ -511,7 +511,7 @@ export function OpeningPage({
                 </div>
               ) : trips.length === 0 ? (
                 <div className="py-10 px-4 text-center space-y-3">
-                  <MapPin className="w-8 h-8 ts-accent-text mx-auto opacity-80" />
+                  <MapPin className="w-8 h-8 ts-accent-text mx-auto opacity-80" aria-hidden="true" />
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-slate-900">No saved trips yet</p>
                     <p className="text-xs text-slate-500 max-w-xs mx-auto">
@@ -524,7 +524,7 @@ export function OpeningPage({
                     onClick={handleLoadDemo}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg ts-press"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                     Load Rajasthan Demo Trip
                   </button>
                 </div>
@@ -609,7 +609,7 @@ export function OpeningPage({
                                 onClick={() => void handleConfirmDelete(trip)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded ts-press disabled:opacity-50"
                               >
-                                <Check className="w-3 h-3" />
+                                <Check className="w-3 h-3" aria-hidden="true" />
                                 {isDeleting ? 'Removing...' : 'Remove'}
                               </button>
                             </div>

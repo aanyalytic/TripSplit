@@ -30,19 +30,24 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('TripSplit ErrorBoundary caught error:', error, info);
+    if (import.meta.env.DEV) {
+      console.error('TripSplit ErrorBoundary caught error:', error, info);
+    }
   }
 
   render(): ReactNode {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div
+            role="alert"
+            className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+          >
             <div className="flex items-center gap-3 text-red-700">
-              <AlertTriangle className="w-5 h-5 shrink-0" />
-              <h2 className="text-base font-semibold text-slate-900">
+              <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
+              <h1 className="text-base font-semibold text-slate-900">
                 Something went wrong
-              </h2>
+              </h1>
             </div>
             <p className="text-sm text-slate-600 leading-relaxed break-words">
               {this.state.message}
@@ -52,7 +57,7 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={() => window.location.reload()}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
               Reload Application
             </button>
           </div>

@@ -38,7 +38,7 @@ export function DestinationCorridorVisual({
 
       <div className="absolute bottom-4 left-5 right-5 text-white space-y-1">
         <p className="text-[11px] font-medium text-teal-200 flex items-center gap-1.5">
-          <Calendar className="w-3.5 h-3.5 shrink-0" />
+          <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">{visualTarget.eyebrow}</span>
         </p>
         <p className="text-base font-bold text-white truncate">
@@ -48,10 +48,10 @@ export function DestinationCorridorVisual({
           className="text-xs text-slate-100 flex items-start gap-1.5 leading-snug"
           title={exactPhotoLocation}
         >
-          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5 text-teal-300" />
+          <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5 text-teal-300" aria-hidden="true" />
           <span className="line-clamp-2">Location: {exactPhotoLocation}</span>
         </p>
-        <p className="text-[11px] text-slate-300 truncate pt-0.5">
+        <p className="text-[11px] text-slate-200 truncate pt-0.5">
           Route Corridor: {routeCorridorText}
         </p>
       </div>

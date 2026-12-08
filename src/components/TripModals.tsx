@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { WORLD_CURRENCIES } from '../lib/currency';
+import { formatAppErrorMessage } from '../lib/tripHelpers';
 import { GenderOption } from '../types/trip';
 import { AccessibleModal } from './AccessibleModal';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
@@ -87,7 +88,7 @@ export function CreateTripModal({
       setDestination('');
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create trip.');
+      setError(formatAppErrorMessage(err, 'Failed to create trip.'));
     } finally {
       setSaving(false);
     }
@@ -323,7 +324,7 @@ export function JoinTripModal({
       await onSubmit({ joinCode: joinCode || initialCode, name, gender });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to join trip.');
+      setError(formatAppErrorMessage(err, 'Unable to join trip.'));
     } finally {
       setJoining(false);
     }

@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -17,7 +17,7 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import { StopType, TravelMode, Trip, TripStop } from '../types/trip';
+import { StopType, Trip, TripStop } from '../types/trip';
 import {
   addStopToRoute,
   deleteStopFromRoute,
@@ -30,13 +30,13 @@ import {
   validateStopTimeline,
 } from '../lib/routeEngine';
 import { WeatherTheme } from '../lib/weatherTheme';
-import { makeSafeId } from '../services/tripService';
+import { formatAppErrorMessage, makeSafeId } from '../lib/tripHelpers';
 import { formatTemp } from '../services/weatherService';
 import { computeTripDateProgress } from '../lib/dateProgress';
 import { TripWeatherState } from './TripWeatherLoader';
-import { AccessibleModal } from './AccessibleModal';
 import { LocationAutocompleteInput } from './LocationAutocompleteInput';
 import { OsmRouteLegMetric, OsmRouteMapPanel } from './OsmRouteMapPanel';
+import { STOP_TYPE_LABELS, StopDraft, StopEditorModal } from './StopEditorModal';
 
 type RouteSubTab = 'stops' | 'schedule';
 
@@ -51,27 +51,6 @@ interface RoutePlannerViewProps {
   onSaveStops: (nextStops: TripStop[]) => Promise<void>;
   onUpdateTripDates: (startDate: string, endDate: string, nextStops?: TripStop[]) => Promise<void>;
   onUpdateTripDestination: (destination: string) => Promise<void>;
-}
-
-const STOP_TYPE_LABELS: Record<StopType, string> = {
-  origin: 'Origin',
-  destination: 'Destination',
-  hotel: 'Hotel / Stay',
-  sightseeing: 'Sightseeing',
-  washroom: 'Washroom Halt',
-  restaurant: 'Restaurant',
-  custom: 'Custom Stop',
-};
-
-interface StopDraft {
-  id: string;
-  name: string;
-  location: string;
-  stopType: StopType;
-  travelMode: TravelMode;
-  arrivalTime: string;
-  departureTime: string;
-  notes: string;
 }
 
 export function RoutePlannerView({
@@ -97,6 +76,25 @@ export function RoutePlannerView({
   );
 
   const [subTab, setSubTab] = useState<RouteSubTab>('stops');
+  const routeTabRefs = useRef<Partial<Record<RouteSubTab, HTMLButtonElement | null>>>({});
+  const ROUTE_TABS: RouteSubTab[] = ['stops', 'schedule'];
+  const handleRouteTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: RouteSubTab) => {
+    const idx = ROUTE_TABS.indexOf(current);
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      nextIdx = (idx + 1) % ROUTE_TABS.length;
+    } else if (e.key === 'Home') {
+      nextIdx = 0;
+    } else if (e.key === 'End') {
+      nextIdx = ROUTE_TABS.length - 1;
+    }
+    if (nextIdx !== -1) {
+      e.preventDefault();
+      const target = ROUTE_TABS[nextIdx];
+      setSubTab(target);
+      routeTabRefs.current[target]?.focus();
+    }
+  };
   const [selectedMapStopId, setSelectedMapStopId] = useState<string | null>(null);
   const [legMetrics, setLegMetrics] = useState<OsmRouteLegMetric[]>([]);
   const handleLegMetricsChange = useCallback((nextMetrics: OsmRouteLegMetric[]) => {
@@ -263,7 +261,7 @@ export function RoutePlannerView({
       await onSaveStops(nextStops);
       setModalOpen(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save stop.');
+      setErrorMsg(formatAppErrorMessage(err, 'Failed to save stop.'));
     } finally {
       setSaving(false);
     }
@@ -276,7 +274,7 @@ export function RoutePlannerView({
     try {
       await onSaveStops(reorderStops(sortedStops, fromIdx, toIdx));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to reorder stops.');
+      setActionError(formatAppErrorMessage(err, 'Unable to reorder stops.'));
     } finally {
       setSaving(false);
     }
@@ -289,7 +287,7 @@ export function RoutePlannerView({
     try {
       await onSaveStops(deleteStopFromRoute(sortedStops, stopId));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Unable to remove stop.');
+      setActionError(formatAppErrorMessage(err, 'Unable to remove stop.'));
     } finally {
       setSaving(false);
     }
@@ -329,7 +327,7 @@ export function RoutePlannerView({
             onClick={() => openAddStop('washroom', null)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors min-h-[40px] ts-press"
           >
-            <Coffee className="w-3.5 h-3.5" />
+            <Coffee className="w-3.5 h-3.5" aria-hidden="true" />
             Quick Washroom Stop
           </button>
           <button
@@ -338,7 +336,7 @@ export function RoutePlannerView({
             onClick={() => openAddStop('restaurant', null)}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors min-h-[40px] ts-press"
           >
-            <Utensils className="w-3.5 h-3.5" />
+            <Utensils className="w-3.5 h-3.5" aria-hidden="true" />
             Quick Restaurant Stop
           </button>
           <button
@@ -347,7 +345,7 @@ export function RoutePlannerView({
             onClick={() => openAddStop('sightseeing', null)}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white ts-accent-bg ts-press disabled:opacity-50 rounded-lg min-h-[40px]"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             Add Stop
           </button>
         </div>
@@ -361,31 +359,45 @@ export function RoutePlannerView({
           className="inline-flex items-center gap-1 p-1 ts-tab-track rounded-xl self-start"
         >
           <button
+            ref={(el) => {
+              routeTabRefs.current.stops = el;
+            }}
+            id="route-tab-stops"
             type="button"
             role="tab"
             aria-selected={subTab === 'stops'}
+            aria-controls="route-panel-stops"
+            tabIndex={subTab === 'stops' ? 0 : -1}
             onClick={() => setSubTab('stops')}
+            onKeyDown={(e) => handleRouteTabKeyDown(e, 'stops')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
               subTab === 'stops'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Route className="w-3.5 h-3.5 ts-accent-text" />
+            <Route className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
             Route &amp; Stops ({sortedStops.length})
           </button>
           <button
+            ref={(el) => {
+              routeTabRefs.current.schedule = el;
+            }}
+            id="route-tab-schedule"
             type="button"
             role="tab"
             aria-selected={subTab === 'schedule'}
+            aria-controls="route-panel-schedule"
+            tabIndex={subTab === 'schedule' ? 0 : -1}
             onClick={() => setSubTab('schedule')}
+            onKeyDown={(e) => handleRouteTabKeyDown(e, 'schedule')}
             className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all ts-press ${
               subTab === 'schedule'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 ts-accent-text" />
+            <Calendar className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
             Dates &amp; Destination
           </button>
         </div>
@@ -402,7 +414,14 @@ export function RoutePlannerView({
       </div>
 
       {subTab === 'schedule' && (
-        <div key="route-schedule" className="space-y-6 tab-panel-enter">
+        <div
+          key="route-schedule"
+          id="route-panel-schedule"
+          role="tabpanel"
+          aria-labelledby="route-tab-schedule"
+          tabIndex={0}
+          className="space-y-6 tab-panel-enter focus:outline-none"
+        >
           {/* Trip Schedule Window & Final Destination (synced across Overview & all collaborators) */}
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5 ts-card">
             <form
@@ -428,7 +447,7 @@ export function RoutePlannerView({
                   setDatesFeedback('Trip dates updated across overview & all collaborators.');
                 } catch (err) {
                   setDatesFeedback(
-                    err instanceof Error ? err.message : 'Unable to update trip dates.'
+                    formatAppErrorMessage(err, 'Unable to update trip dates.')
                   );
                 } finally {
                   setSavingDates(false);
@@ -438,7 +457,7 @@ export function RoutePlannerView({
             >
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 ts-accent-text" />
+                  <Calendar className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
                   Overall Trip Dates
                 </p>
                 <p className="text-xs text-slate-500">
@@ -532,7 +551,7 @@ export function RoutePlannerView({
                   setDestFeedback('Final destination updated across route, overview, weather & budgets.');
                 } catch (err) {
                   setDestFeedback(
-                    err instanceof Error ? err.message : 'Unable to update final destination.'
+                    formatAppErrorMessage(err, 'Unable to update final destination.')
                   );
                 } finally {
                   setSavingDest(false);
@@ -542,7 +561,7 @@ export function RoutePlannerView({
             >
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 ts-accent-text" />
+                  <MapPin className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
                   Final Destination ({trip.origin} → {trip.destination})
                 </p>
                 <p className="text-xs text-slate-500">
@@ -588,7 +607,14 @@ export function RoutePlannerView({
       )}
 
       {subTab === 'stops' && (
-        <div key="route-stops" className="space-y-6 tab-panel-enter">
+        <div
+          key="route-stops"
+          id="route-panel-stops"
+          role="tabpanel"
+          aria-labelledby="route-tab-stops"
+          tabIndex={0}
+          className="space-y-6 tab-panel-enter focus:outline-none"
+        >
           {/* Interactive Keyless OpenStreetMap Route Map */}
           <OsmRouteMapPanel
             stops={sortedStops}
@@ -603,7 +629,7 @@ export function RoutePlannerView({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-                  <Route className="w-4 h-4 ts-accent-text" />
+                  <Route className="w-4 h-4 ts-accent-text" aria-hidden="true" />
                   Route Corridor Summary
                 </h3>
                 <p className="text-xs text-slate-500">
@@ -632,7 +658,7 @@ export function RoutePlannerView({
                     </div>
                     {idx < sortedStops.length - 1 && (
                       <div className="flex flex-col items-center text-[10px] text-slate-500 px-0.5">
-                        <ArrowRight className="w-3.5 h-3.5 ts-accent-text" />
+                        <ArrowRight className="w-3.5 h-3.5 ts-accent-text" aria-hidden="true" />
                         <span>{TRAVEL_MODE_LABELS[sortedStops[idx + 1].travelMode]}</span>
                       </div>
                     )}
@@ -655,9 +681,9 @@ export function RoutePlannerView({
             }`}
           >
             {validation.valid ? (
-              <CheckCircle2 className="w-5 h-5 text-green-700 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-5 h-5 text-green-700 shrink-0 mt-0.5" aria-hidden="true" />
             ) : (
-              <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
             )}
             <div className="space-y-1 text-xs">
               <p className={`font-semibold ${validation.valid ? 'text-slate-900' : 'text-red-900'}`}>
@@ -681,7 +707,7 @@ export function RoutePlannerView({
           {/* Stops List */}
           {sortedStops.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-              <MapPin className="w-8 h-8 text-slate-400 mx-auto" />
+              <MapPin className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
               <h3 className="text-base font-semibold text-slate-900">No stops in this route yet</h3>
               <p className="text-sm text-slate-500 max-w-md mx-auto">
                 Add your origin, intermediate cities, hotels, washroom halts, or dining stops worldwide.
@@ -692,7 +718,7 @@ export function RoutePlannerView({
                 onClick={() => openAddStop('origin', null)}
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white ts-accent-bg ts-press rounded-lg"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4" aria-hidden="true" />
                 Add First Stop
               </button>
             </div>
@@ -775,7 +801,7 @@ export function RoutePlannerView({
                               </span>
                               <span aria-hidden="true">·</span>
                               <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                                <Clock className="w-3 h-3" />
+                                <Clock className="w-3 h-3" aria-hidden="true" />
                                 Stay {formatDurationMinutes(stop.stayDurationMinutes)}
                               </span>
                               {stopLive && (
@@ -788,7 +814,7 @@ export function RoutePlannerView({
 
                             <h3 className="text-base font-semibold text-slate-900">{stop.name}</h3>
                             <p className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
-                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                               <span>{stop.location}</span>
                               <span aria-hidden="true">·</span>
                               <button
@@ -811,7 +837,7 @@ export function RoutePlannerView({
                               if (!stopForecast) return null;
                               return (
                                 <p className="text-xs text-slate-600 flex items-center gap-1.5 pt-0.5">
-                                  <CloudSun className="w-3.5 h-3.5 ts-accent-text shrink-0" />
+                                  <CloudSun className="w-3.5 h-3.5 ts-accent-text shrink-0" aria-hidden="true" />
                                   <span>
                                     Day forecast:{' '}
                                     <strong className="font-mono tabular-nums text-slate-900">
@@ -838,7 +864,7 @@ export function RoutePlannerView({
                                 onClick={() => handleMove(idx, idx - 1)}
                                 className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 rounded-lg min-h-[40px] min-w-[40px] flex items-center justify-center ts-press"
                               >
-                                <ArrowUp className="w-4 h-4" />
+                                <ArrowUp className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -848,7 +874,7 @@ export function RoutePlannerView({
                                 onClick={() => handleMove(idx, idx + 1)}
                                 className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 rounded-lg min-h-[40px] min-w-[40px] flex items-center justify-center ts-press"
                               >
-                                <ArrowDown className="w-4 h-4" />
+                                <ArrowDown className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -858,7 +884,7 @@ export function RoutePlannerView({
                                 onClick={() => openEditStop(stop)}
                                 className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg min-h-[40px] min-w-[40px] flex items-center justify-center ts-press"
                               >
-                                <Edit3 className="w-4 h-4" />
+                                <Edit3 className="w-4 h-4" aria-hidden="true" />
                               </button>
                               <button
                                 type="button"
@@ -868,7 +894,7 @@ export function RoutePlannerView({
                                 onClick={() => handleDelete(stop.id)}
                                 className="p-2 text-red-600 hover:text-red-800 hover:bg-red-50 rounded-lg min-h-[40px] min-w-[40px] flex items-center justify-center ts-press"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           )}
@@ -883,176 +909,19 @@ export function RoutePlannerView({
         </div>
       )}
 
-      {/* Add / Edit Stop Modal */}
-      <AccessibleModal
+      <StopEditorModal
         open={modalOpen}
+        editingStopId={editingStopId}
+        insertAfterIndex={insertAfterIndex}
+        draft={draft}
+        setDraft={setDraft}
+        editingInitialLocation={editingInitialLocation}
+        saving={saving}
+        errorMsg={errorMsg}
         onClose={() => setModalOpen(false)}
-        labelledBy="stop-modal-title"
-        maxWidthClass="max-w-lg"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="stop-modal-title" className="text-lg font-semibold text-slate-900">
-            {editingStopId
-              ? 'Edit Route Stop'
-              : insertAfterIndex !== null
-              ? 'Insert Stop Between Legs'
-              : 'Add Route Stop'}
-          </h3>
-          <button
-            type="button"
-            aria-label="Close stop modal"
-            onClick={() => setModalOpen(false)}
-            className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {errorMsg && (
-          <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
-            {errorMsg}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmitDraft} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="stop-type-select" className="block text-xs font-medium text-slate-700 mb-1">
-                Stop Type
-              </label>
-              <select
-                id="stop-type-select"
-                value={draft.stopType}
-                onChange={(e) => setDraft({ ...draft, stopType: e.target.value as StopType })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
-              >
-                {(Object.keys(STOP_TYPE_LABELS) as StopType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {STOP_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="stop-travel-mode" className="block text-xs font-medium text-slate-700 mb-1">
-                Travel Mode to Stop
-              </label>
-              <select
-                id="stop-travel-mode"
-                value={draft.travelMode}
-                onChange={(e) => setDraft({ ...draft, travelMode: e.target.value as TravelMode })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white ts-input"
-              >
-                {(Object.keys(TRAVEL_MODE_LABELS) as TravelMode[]).map((m) => (
-                  <option key={m} value={m}>
-                    {TRAVEL_MODE_LABELS[m]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="stop-title-input" className="block text-xs font-medium text-slate-700 mb-1">
-              Stop Title
-            </label>
-            <input
-              id="stop-title-input"
-              type="text"
-              required
-              maxLength={120}
-              placeholder="e.g., Amber Fort, Highway Washroom, Airport"
-              value={draft.name}
-              onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="stop-location-input" className="block text-xs font-medium text-slate-700 mb-1">
-              Location (Verified Worldwide Place)
-            </label>
-            <LocationAutocompleteInput
-              id="stop-location-input"
-              maxLength={160}
-              initialVerifiedValue={editingInitialLocation}
-              placeholder="Type city, landmark, hotel, or place..."
-              value={draft.location}
-              onChange={(location) => setDraft((prev) => ({ ...prev, location }))}
-              onSelectLocation={(opt) =>
-                setDraft((prev) => ({
-                  ...prev,
-                  location: opt.label.slice(0, 160),
-                  name: prev.name.trim() ? prev.name : opt.name.slice(0, 120),
-                }))
-              }
-              onValidityChange={setStopLocationValid}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="stop-arrival-time" className="block text-xs font-medium text-slate-700 mb-1">
-                Arrival Date &amp; Time
-              </label>
-              <input
-                id="stop-arrival-time"
-                type="datetime-local"
-                required
-                value={draft.arrivalTime}
-                onChange={(e) => setDraft({ ...draft, arrivalTime: e.target.value })}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg ts-input"
-              />
-            </div>
-            <div>
-              <label htmlFor="stop-departure-time" className="block text-xs font-medium text-slate-700 mb-1">
-                Departure Date &amp; Time
-              </label>
-              <input
-                id="stop-departure-time"
-                type="datetime-local"
-                required
-                value={draft.departureTime}
-                onChange={(e) => setDraft({ ...draft, departureTime: e.target.value })}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-300 rounded-lg ts-input"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="stop-notes-input" className="block text-xs font-medium text-slate-700 mb-1">
-              Stay / Stop Notes
-            </label>
-            <textarea
-              id="stop-notes-input"
-              rows={3}
-              maxLength={500}
-              placeholder="Hotel confirmation, check-in details, parking, or meal notes..."
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
-            />
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setModalOpen(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg min-h-[40px] ts-press"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 text-sm font-semibold text-white ts-accent-bg ts-press disabled:opacity-50 rounded-lg min-h-[40px]"
-            >
-              {saving ? 'Saving...' : editingStopId ? 'Save Changes' : 'Add Stop'}
-            </button>
-          </div>
-        </form>
-      </AccessibleModal>
+        onSubmit={handleSubmitDraft}
+        onValidityChange={setStopLocationValid}
+      />
     </div>
   );
 }

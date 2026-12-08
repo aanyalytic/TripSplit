@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Lock, Unlock, X } from 'lucide-react';
+import { formatAppErrorMessage } from '../lib/tripHelpers';
 import { Trip } from '../types/trip';
 import { AccessibleModal } from './AccessibleModal';
 
@@ -19,6 +20,7 @@ export function TripStatusModal({
   onAfterCloseTrip,
 }: TripStatusModalProps) {
   const [updating, setUpdating] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!trip) return null;
 
@@ -26,12 +28,15 @@ export function TripStatusModal({
 
   const handleConfirm = async () => {
     setUpdating(true);
+    setErrorMsg(null);
     try {
       await onConfirmToggle();
       onClose();
       if (isClosing) {
         onAfterCloseTrip();
       }
+    } catch (err) {
+      setErrorMsg(formatAppErrorMessage(err, 'Unable to update trip status.'));
     } finally {
       setUpdating(false);
     }
@@ -41,7 +46,10 @@ export function TripStatusModal({
     <AccessibleModal
       open={open}
       onClose={() => {
-        if (!updating) onClose();
+        if (!updating) {
+          setErrorMsg(null);
+          onClose();
+        }
       }}
       labelledBy="trip-status-modal-title"
       maxWidthClass="max-w-md"
@@ -68,6 +76,12 @@ export function TripStatusModal({
         </button>
       </div>
 
+      {errorMsg && (
+        <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
+          {errorMsg}
+        </div>
+      )}
+
       <p className="text-xs text-slate-600 leading-relaxed">
         {isClosing
           ? `Closing "${trip.name}" locks route stops, member changes, and new expenses so the group can settle final transfers cleanly. You can reopen it later if needed.`
@@ -86,7 +100,7 @@ export function TripStatusModal({
         <button
           type="button"
           disabled={updating}
-          onClick={handleConfirm}
+          onClick={() => void handleConfirm()}
           className={`px-4 py-2 text-xs font-semibold text-white rounded-lg ts-press min-h-[38px] ${
             isClosing ? 'bg-slate-900 hover:bg-slate-800' : 'ts-accent-bg'
           }`}
