@@ -14,6 +14,7 @@ export type ActiveTab = 'overview' | 'route' | 'expenses' | 'members' | 'settlem
 interface TopBarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
+  onGoHome: () => void;
   user: User | null;
   authLoading: boolean;
   onSignIn: () => void;
@@ -61,6 +62,7 @@ const NAV_ITEMS: {
 export function TopBar({
   activeTab,
   onSelectTab,
+  onGoHome,
   user,
   authLoading,
   onSignIn,
@@ -73,7 +75,8 @@ export function TopBar({
           {/* Zone 1: Single-line Brand wordmark */}
           <button
             type="button"
-            onClick={() => onSelectTab('overview')}
+            onClick={onGoHome}
+            title="Back to TripSplit opening page"
             className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 ts-focus rounded px-1 -ml-1 ts-press"
           >
             TripSplit

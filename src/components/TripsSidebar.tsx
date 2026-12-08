@@ -1,0 +1,275 @@
+import { useState } from 'react';
+import {
+  Check,
+  ChevronLeft,
+  Home,
+  MapPin,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Trip } from '../types/trip';
+
+interface TripsSidebarProps {
+  trips: Trip[];
+  activeTripId: string;
+  isCloudMode: boolean;
+  currentUserId?: string;
+  currentUserEmail?: string | null;
+  mobileOpen: boolean;
+  desktopCollapsed: boolean;
+  onCloseMobile: () => void;
+  onToggleDesktopCollapse: () => void;
+  onSelectTrip: (tripId: string) => void;
+  onDeleteTrip: (trip: Trip) => Promise<void>;
+  onGoToOpening: () => void;
+  onLoadDemoTrip: () => Promise<void>;
+}
+
+function shortPlace(place: string): string {
+  return (place || '').split(',')[0].trim() || place;
+}
+
+export function TripsSidebar({
+  trips,
+  activeTripId,
+  isCloudMode,
+  currentUserId,
+  currentUserEmail,
+  mobileOpen,
+  desktopCollapsed,
+  onCloseMobile,
+  onToggleDesktopCollapse,
+  onSelectTrip,
+  onDeleteTrip,
+  onGoToOpening,
+  onLoadDemoTrip,
+}: TripsSidebarProps) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [loadingDemo, setLoadingDemo] = useState(false);
+
+  const canDeleteTrip = (trip: Trip) => {
+    if (!isCloudMode) return true;
+    return trip.ownerId === currentUserId || currentUserEmail === 'aanyadubey6506@gmail.com';
+  };
+
+  const handleConfirmDelete = async (trip: Trip) => {
+    setDeletingId(trip.id);
+    try {
+      await onDeleteTrip(trip);
+      setConfirmDeleteId(null);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleLoadDemo = async () => {
+    setLoadingDemo(true);
+    try {
+      await onLoadDemoTrip();
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-white border ts-theme-border rounded-2xl overflow-hidden shadow-xs">
+      <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-xs font-semibold text-slate-900 truncate">
+            Saved Trips ({trips.length})
+          </h2>
+          <p className="text-[11px] text-slate-500 truncate">
+            Switch, explore, or remove anytime
+          </p>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Close trips sidebar"
+          onClick={mobileOpen ? onCloseMobile : onToggleDesktopCollapse}
+          className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press shrink-0"
+        >
+          {mobileOpen ? <X className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        </button>
+      </div>
+
+      <div className="p-3 border-b border-slate-100 space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            onGoToOpening();
+            onCloseMobile();
+          }}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white ts-accent-bg rounded-lg ts-press min-h-[38px]"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Plan New Trip
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+        {trips.length === 0 ? (
+          <div className="py-8 px-3 text-center space-y-2.5">
+            <MapPin className="w-6 h-6 ts-accent-text mx-auto opacity-80" />
+            <p className="text-xs text-slate-500">No saved trips yet.</p>
+            <button
+              type="button"
+              disabled={loadingDemo}
+              onClick={handleLoadDemo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg ts-press"
+            >
+              <RotateCcw className="w-3 h-3" />
+              {loadingDemo ? 'Loading...' : 'Load Demo Trip'}
+            </button>
+          </div>
+        ) : (
+          trips.map((trip) => {
+            const isActive = trip.id === activeTripId;
+            const isConfirming = confirmDeleteId === trip.id;
+            const isDeleting = deletingId === trip.id;
+            const deletable = canDeleteTrip(trip);
+
+            return (
+              <div
+                key={trip.id}
+                className={`rounded-xl border transition-colors ${
+                  isActive
+                    ? 'ts-soft-surface'
+                    : 'bg-white border-transparent hover:border-slate-200 hover:bg-slate-50/70'
+                }`}
+              >
+                <div className="flex items-start gap-1.5 p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectTrip(trip.id);
+                      onCloseMobile();
+                    }}
+                    className="flex-1 text-left min-w-0 ts-focus rounded"
+                  >
+                    <div
+                      className={`text-xs font-semibold truncate ${
+                        isActive ? 'ts-accent-text' : 'text-slate-900'
+                      }`}
+                    >
+                      {trip.name}
+                    </div>
+                    <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                      {shortPlace(trip.origin)} → {shortPlace(trip.destination)}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono tabular-nums mt-1">
+                      <span className="truncate">{trip.startDate}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{trip.baseCurrency}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-sans">
+                        {trip.status === 'closed' ? 'Closed' : 'Active'}
+                      </span>
+                    </div>
+                  </button>
+
+                  {deletable && !isConfirming && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${trip.name}`}
+                      title="Remove trip"
+                      onClick={() => setConfirmDeleteId(trip.id)}
+                      className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors ts-press shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {isConfirming && (
+                  <div className="mx-2.5 mb-2.5 px-2.5 py-2 bg-red-50 border border-red-200 rounded-lg space-y-1.5">
+                    <p className="text-[11px] font-medium text-red-900">
+                      Remove this trip?
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="flex-1 px-2 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded ts-press"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => void handleConfirmDelete(trip)}
+                        className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 text-[11px] font-semibold text-white bg-red-700 hover:bg-red-800 rounded ts-press disabled:opacity-50"
+                      >
+                        <Check className="w-3 h-3" />
+                        {isDeleting ? '...' : 'Remove'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      <div className="p-3 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            onGoToOpening();
+            onCloseMobile();
+          }}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 ts-press"
+        >
+          <Home className="w-3.5 h-3.5" />
+          Opening Page
+        </button>
+
+        <button
+          type="button"
+          disabled={loadingDemo}
+          onClick={handleLoadDemo}
+          className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 ts-press"
+        >
+          <RotateCcw className="w-3 h-3" />
+          {isCloudMode ? 'Demo' : 'Reset Demo'}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      {/* Desktop persistent / collapsible side rail */}
+      {!desktopCollapsed && (
+        <aside
+          aria-label="Saved trips side panel"
+          className="hidden lg:block w-[264px] shrink-0 sticky top-[72px] max-h-[calc(100vh-92px)]"
+        >
+          {sidebarContent}
+        </aside>
+      )}
+
+      {/* Mobile / Tablet slide-over drawer */}
+      {mobileOpen && (
+        <div className="lg:hidden fixed inset-0 z-50 flex">
+          <div
+            aria-hidden="true"
+            onClick={onCloseMobile}
+            className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]"
+          />
+          <aside
+            aria-label="Saved trips drawer"
+            className="relative z-10 w-[290px] max-w-[85vw] h-full p-3"
+          >
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

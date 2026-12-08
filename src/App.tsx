@@ -7,6 +7,7 @@ import {
   Lock,
   LogOut,
   MountainSnow,
+  PanelLeft,
   Plus,
   RotateCcw,
   Sun,
@@ -24,18 +25,19 @@ import {
   findFinalDestinationStop,
 } from './lib/routeEngine';
 import { computeTripAnalytics } from './lib/splitEngine';
+import { buildRajasthanDemoBundle, DEMO_TRIP_ID } from './lib/demoData';
 import { resolveWeatherTheme, WeatherThemeId } from './lib/weatherTheme';
 import {
   createTripInFirestore,
   deleteExpenseInFirestore,
   deleteMemberInFirestore,
+  deleteTripInFirestore,
   ensureUserProfile,
   fetchOneTimeTripCount,
   joinTripByCodeInFirestore,
   loadSandboxBundles,
   makeJoinCode,
   makeSafeId,
-  resetSandboxBundles,
   saveExpenseInFirestore,
   saveMemberInFirestore,
   saveSandboxBundles,
@@ -62,6 +64,8 @@ import { MembersView } from './components/MembersView';
 import { SettlementView } from './components/SettlementView';
 import { CreateTripModal, JoinTripModal } from './components/TripModals';
 import { TripWeatherLoader, TripWeatherState } from './components/TripWeatherLoader';
+import { OpeningPage } from './components/OpeningPage';
+import { TripsSidebar } from './components/TripsSidebar';
 
 const SANDBOX_ACTIVE_TRIP_KEY = 'tripsplit_active_sandbox_trip_v1';
 const CLOUD_ACTIVE_TRIP_KEY = 'tripsplit_active_cloud_trip_v1';
@@ -110,6 +114,10 @@ export default function App() {
   // Live date & clock tracking (auto-updates as days/minutes pass)
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const activeTimeZone = useMemo(() => getBrowserTimeZone(), []);
+
+  const [viewMode, setViewMode] = useState<'opening' | 'workspace'>('opening');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     const saved = readStoredString(ACTIVE_TAB_KEY, 'overview');
@@ -431,6 +439,7 @@ export default function App() {
       const tripId = await createTripInFirestore({ user, ...data });
       setActiveCloudTripId(tripId);
       setActiveTab('overview');
+      setViewMode('workspace');
     } else {
       const tripId = makeSafeId('trip');
       const joinCode = makeJoinCode();
@@ -503,6 +512,7 @@ export default function App() {
       });
       setActiveSandboxTripId(tripId);
       setActiveTab('overview');
+      setViewMode('workspace');
     }
   };
 
@@ -520,6 +530,46 @@ export default function App() {
     });
     setActiveCloudTripId(tripId);
     setActiveTab('overview');
+    setViewMode('workspace');
+  };
+
+  const handleSelectSavedTrip = (tripId: string) => {
+    setErrorBanner(null);
+    if (isCloudMode) {
+      setActiveCloudTripId(tripId);
+    } else {
+      setActiveSandboxTripId(tripId);
+    }
+    setActiveTab('overview');
+    setViewMode('workspace');
+  };
+
+  const handleDeleteTrip = async (trip: Trip) => {
+    setErrorBanner(null);
+    if (isCloudMode) {
+      try {
+        await deleteTripInFirestore(trip);
+        const remaining = cloudTrips.filter((t) => t.id !== trip.id);
+        if (activeCloudTripId === trip.id) {
+          setActiveCloudTripId(remaining[0]?.id ?? '');
+          if (remaining.length === 0) {
+            setViewMode('opening');
+          }
+        }
+      } catch (err) {
+        setErrorBanner(err instanceof Error ? err.message : 'Unable to remove trip.');
+      }
+    } else {
+      const remaining = sandboxBundles.filter((b) => b.trip.id !== trip.id);
+      saveSandboxBundles(remaining);
+      setSandboxBundles(remaining);
+      if (activeSandboxTripId === trip.id) {
+        setActiveSandboxTripId(remaining[0]?.trip.id ?? '');
+        if (remaining.length === 0) {
+          setViewMode('opening');
+        }
+      }
+    }
   };
 
   const handleLoadDemoTrip = async () => {
@@ -535,9 +585,14 @@ export default function App() {
         setCloudLoading(false);
       }
     } else {
-      const fresh = resetSandboxBundles();
-      setSandboxBundles(fresh);
-      setActiveSandboxTripId(fresh[0].trip.id);
+      const demo = buildRajasthanDemoBundle('demo_aman');
+      setSandboxBundles((prev) => {
+        const withoutDemo = prev.filter((b) => b.trip.id !== DEMO_TRIP_ID);
+        const next = [demo, ...withoutDemo];
+        saveSandboxBundles(next);
+        return next;
+      });
+      setActiveSandboxTripId(demo.trip.id);
     }
   };
 
@@ -731,321 +786,380 @@ export default function App() {
 
   return (
     <div
-      style={weatherTheme.cssVars}
+      style={viewMode === 'workspace' ? weatherTheme.cssVars : undefined}
       className="min-h-screen ts-shell-bg text-slate-900 flex flex-col"
     >
-      {activeTrip && (
-        <TripWeatherLoader
-          trip={activeTrip}
-          stops={activeStops}
-          retryTick={weatherRetryTick}
-          onStateChange={setWeatherState}
+      {viewMode === 'opening' ? (
+        <OpeningPage
+          trips={tripList}
+          isCloudMode={isCloudMode}
+          cloudLoading={cloudLoading}
+          user={user}
+          authBusy={authBusy}
+          defaultAdminName={defaultAdminName}
+          todayDateKey={liveClock.todayDateKey}
+          errorBanner={errorBanner}
+          onDismissError={() => setErrorBanner(null)}
+          onSignIn={() => void handleSignIn()}
+          onSignOut={() => void handleSignOut()}
+          onCreateTrip={handleCreateTrip}
+          onSelectTrip={handleSelectSavedTrip}
+          onDeleteTrip={handleDeleteTrip}
+          onOpenJoinModal={() => setJoinTripOpen(true)}
+          onLoadDemoTrip={handleLoadDemoTrip}
         />
-      )}
-      <TopBar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        user={user}
-        authLoading={authBusy}
-        onSignIn={handleSignIn}
-        onNewTrip={() => setCreateTripOpen(true)}
-      />
+      ) : (
+        <>
+          {activeTrip && (
+            <TripWeatherLoader
+              trip={activeTrip}
+              stops={activeStops}
+              retryTick={weatherRetryTick}
+              onStateChange={setWeatherState}
+            />
+          )}
+          <TopBar
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            onGoHome={() => setViewMode('opening')}
+            user={user}
+            authLoading={authBusy}
+            onSignIn={handleSignIn}
+            onNewTrip={() => setCreateTripOpen(true)}
+          />
 
-      {/* Workspace Toolbar (below top bar) */}
-      <div className="ts-toolbar-glass backdrop-blur-sm border-b">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-3">
-            {tripList.length > 0 && (
-              <div className="flex items-center gap-2">
-                <label htmlFor="trip-selector" className="text-xs font-medium text-slate-500">
-                  Trip:
-                </label>
-                <select
-                  id="trip-selector"
-                  value={activeTrip?.id ?? ''}
-                  onChange={(e) => {
-                    if (isCloudMode) setActiveCloudTripId(e.target.value);
-                    else setActiveSandboxTripId(e.target.value);
-                  }}
-                  className="px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg ts-input max-w-[260px] sm:max-w-xs truncate"
-                >
-                  {tripList.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.origin} → {t.destination})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {activeTrip && (
-              <div className="flex items-center gap-2">
-                <label htmlFor="display-currency" className="text-xs font-medium text-slate-500">
-                  Currency:
-                </label>
-                <select
-                  id="display-currency"
-                  value={displayCurrency}
-                  onChange={(e) => setDisplayCurrency(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs font-mono text-slate-900 bg-white border border-slate-300 rounded-lg ts-input"
-                >
-                  {WORLD_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} ({c.symbol})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {activeTrip && (
-              <div
-                className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 pl-2 border-l border-slate-200"
-                title={`Adaptive theme: ${weatherTheme.label} (${weatherTheme.atmosphereHint})`}
-              >
-                <ThemeAtmosphereIcon themeId={weatherTheme.id} />
-                <span className="font-medium text-slate-800">{weatherTheme.label}</span>
-                <span aria-hidden="true" className="text-slate-300">
-                  ·
-                </span>
-                <span className="text-slate-500 truncate max-w-[180px]">
-                  {weatherTheme.atmosphereHint}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!isCloudMode && (
-              <button
-                type="button"
-                onClick={() => setCreateTripOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                New Trip
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setJoinTripOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              Join via Code
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLoadDemoTrip}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              {isCloudMode ? 'Load Demo' : 'Reset Demo'}
-            </button>
-
-            {activeTrip && isTripAdmin && (
-              <button
-                type="button"
-                onClick={() => setStatusModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ts-press ${
-                  activeTrip.status === 'active'
-                    ? 'text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200'
-                    : 'ts-soft-surface ts-accent-text border hover:opacity-90'
-                }`}
-              >
-                {activeTrip.status === 'active' ? (
-                  <>
-                    <Lock className="w-3.5 h-3.5" />
-                    Close Trip
-                  </>
-                ) : (
-                  <>
-                    <Unlock className="w-3.5 h-3.5" />
-                    Reopen Trip
-                  </>
-                )}
-              </button>
-            )}
-
-            {user && (
-              <div className="flex items-center gap-2 pl-2 border-l border-slate-200 text-xs text-slate-600">
-                <span className="truncate max-w-[140px]">{user.displayName || user.email}</span>
+          {/* Workspace Toolbar (below top bar) */}
+          <div className="ts-toolbar-glass backdrop-blur-sm border-b">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+                  onClick={() => {
+                    if (window.innerWidth < 1024) {
+                      setMobileSidebarOpen(true);
+                    } else {
+                      setSidebarCollapsed((prev) => !prev);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press ${
+                    sidebarCollapsed ? '' : 'lg:hidden'
+                  }`}
                 >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Sign out
+                  <PanelLeft className="w-3.5 h-3.5" />
+                  <span>Trips ({tripList.length})</span>
                 </button>
+
+                {tripList.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="trip-selector" className="text-xs font-medium text-slate-500">
+                      Trip:
+                    </label>
+                    <select
+                      id="trip-selector"
+                      value={activeTrip?.id ?? ''}
+                      onChange={(e) => {
+                        if (isCloudMode) setActiveCloudTripId(e.target.value);
+                        else setActiveSandboxTripId(e.target.value);
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg ts-input max-w-[260px] sm:max-w-xs truncate"
+                    >
+                      {tripList.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.origin} → {t.destination})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {activeTrip && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="display-currency" className="text-xs font-medium text-slate-500">
+                      Currency:
+                    </label>
+                    <select
+                      id="display-currency"
+                      value={displayCurrency}
+                      onChange={(e) => setDisplayCurrency(e.target.value)}
+                      className="px-2.5 py-1.5 text-xs font-mono text-slate-900 bg-white border border-slate-300 rounded-lg ts-input"
+                    >
+                      {WORLD_CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} ({c.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {activeTrip && (
+                  <div
+                    className="hidden sm:flex items-center gap-1.5 text-xs text-slate-600 pl-2 border-l border-slate-200"
+                    title={`Adaptive theme: ${weatherTheme.label} (${weatherTheme.atmosphereHint})`}
+                  >
+                    <ThemeAtmosphereIcon themeId={weatherTheme.id} />
+                    <span className="font-medium text-slate-800">{weatherTheme.label}</span>
+                    <span aria-hidden="true" className="text-slate-300">
+                      ·
+                    </span>
+                    <span className="text-slate-500 truncate max-w-[180px]">
+                      {weatherTheme.atmosphereHint}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </div>
-      </div>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 pb-24 md:pb-8 space-y-5">
-        {errorBanner && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900">
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
-              <span>{errorBanner}</span>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={() => setErrorBanner(null)}
-              className="text-red-700 hover:text-red-900"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isCloudMode && (
+                  <button
+                    type="button"
+                    onClick={() => setCreateTripOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    New Trip
+                  </button>
+                )}
 
-        {!isCloudMode && (
-          <div className="px-4 py-3 bg-white/90 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
-            <span>
-              Viewing <strong className="text-slate-900">{activeTrip?.name || 'Guest Sandbox'}</strong> (saved locally in this browser across refreshes). Sign in with Google to sync trips across devices and collaborate live.
-            </span>
-            <button
-              type="button"
-              onClick={handleSignIn}
-              className="font-semibold ts-accent-text hover:underline whitespace-nowrap text-left sm:text-right ts-press"
-            >
-              Sign in to sync to Firestore →
-            </button>
-          </div>
-        )}
+                <button
+                  type="button"
+                  onClick={() => setJoinTripOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  Join via Code
+                </button>
 
-        {cloudLoading && !activeTrip ? (
-          <div className="space-y-6 animate-pulse">
-            <div className="h-56 bg-white border border-slate-200 rounded-2xl" />
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="h-24 bg-white border border-slate-200 rounded-xl" />
-              <div className="h-24 bg-white border border-slate-200 rounded-xl" />
-              <div className="h-24 bg-white border border-slate-200 rounded-xl" />
-              <div className="h-24 bg-white border border-slate-200 rounded-xl" />
-            </div>
-          </div>
-        ) : !activeTrip ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-4">
-            <Compass className="w-10 h-10 ts-accent-text mx-auto" />
-            <h2 className="text-xl font-semibold text-slate-900">Welcome to TripSplit</h2>
-            <p className="text-sm text-slate-600 max-w-md mx-auto">
-              Create your first multi-stop trip, join an existing group via code, or load the Rajasthan Trip demo.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setCreateTripOpen(true)}
-                className="px-4 py-2.5 text-sm font-semibold text-white ts-accent-bg ts-press rounded-lg"
-              >
-                Create New Trip
-              </button>
-              <button
-                type="button"
-                onClick={handleLoadDemoTrip}
-                className="px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 ts-press rounded-lg"
-              >
-                Load Rajasthan Demo Trip
-              </button>
+                <button
+                  type="button"
+                  onClick={handleLoadDemoTrip}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg ts-press"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {isCloudMode ? 'Load Demo' : 'Reset Demo'}
+                </button>
+
+                {activeTrip && isTripAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setStatusModalOpen(true)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ts-press ${
+                      activeTrip.status === 'active'
+                        ? 'text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200'
+                        : 'ts-soft-surface ts-accent-text border hover:opacity-90'
+                    }`}
+                  >
+                    {activeTrip.status === 'active' ? (
+                      <>
+                        <Lock className="w-3.5 h-3.5" />
+                        Close Trip
+                      </>
+                    ) : (
+                      <>
+                        <Unlock className="w-3.5 h-3.5" />
+                        Reopen Trip
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {user && (
+                  <div className="flex items-center gap-2 pl-2 border-l border-slate-200 text-xs text-slate-600">
+                    <span className="truncate max-w-[140px]">{user.displayName || user.email}</span>
+                    <button
+                      type="button"
+                      onClick={handleSignOut}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg ts-press"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-        ) : (
-          <div key={`${activeTrip.id}-${activeTab}`} className="tab-panel-enter">
-            {activeTab === 'overview' && (
-              <OverviewView
-                trip={activeTrip}
-                members={activeMembers}
-                stops={activeStops}
-                totalSpendBase={analytics.totalSpend}
-                balances={analytics.balances}
-                settlements={analytics.settlements}
-                displayCurrency={displayCurrency}
-                nowMs={nowMs}
-                activeTimeZone={activeTimeZone}
-                weatherState={activeWeatherState}
-                weatherTheme={weatherTheme}
-                customRates={liveRates}
-                onNavigate={setActiveTab}
-                onUpdateMemberPreference={handleUpdateMemberPreference}
-                onUpdateTripDestination={handleUpdateTripDestination}
-                onRefreshWeather={() => setWeatherRetryTick((t) => t + 1)}
-              />
-            )}
 
-            {activeTab === 'route' && (
-              <RoutePlannerView
-                trip={activeTrip}
-                stops={activeStops}
-                isClosed={activeTrip.status === 'closed'}
-                nowMs={nowMs}
-                activeTimeZone={activeTimeZone}
-                weatherState={activeWeatherState}
-                weatherTheme={weatherTheme}
-                onSaveStops={handleSaveStops}
-                onUpdateTripDates={handleUpdateTripDates}
-                onUpdateTripDestination={handleUpdateTripDestination}
-              />
-            )}
+          {/* Main Workspace with Persistent Saved Trips Sidebar */}
+          <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 pb-24 md:pb-8 flex items-start gap-6">
+            <TripsSidebar
+              trips={tripList}
+              activeTripId={activeTrip?.id ?? ''}
+              isCloudMode={isCloudMode}
+              currentUserId={user?.uid}
+              currentUserEmail={user?.email}
+              mobileOpen={mobileSidebarOpen}
+              desktopCollapsed={sidebarCollapsed}
+              onCloseMobile={() => setMobileSidebarOpen(false)}
+              onToggleDesktopCollapse={() => setSidebarCollapsed((c) => !c)}
+              onSelectTrip={handleSelectSavedTrip}
+              onDeleteTrip={handleDeleteTrip}
+              onGoToOpening={() => setViewMode('opening')}
+              onLoadDemoTrip={handleLoadDemoTrip}
+            />
 
-            {activeTab === 'expenses' && (
-              <ExpensesView
-                trip={activeTrip}
-                members={activeMembers}
-                expenses={activeExpenses}
-                isAdmin={isTripAdmin}
-                isClosed={activeTrip.status === 'closed'}
-                currentUid={user?.uid ?? localCurrentUid}
-                displayCurrency={displayCurrency}
-                todayDateKey={liveClock.todayDateKey}
-                customRates={liveRates}
-                onSaveExpense={handleSaveExpense}
-                onDeleteExpense={handleDeleteExpense}
-              />
-            )}
+            <main className="flex-1 min-w-0 space-y-5">
+              {errorBanner && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start justify-between gap-3 text-xs text-red-900">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                    <span>{errorBanner}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss error"
+                    onClick={() => setErrorBanner(null)}
+                    className="text-red-700 hover:text-red-900"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
 
-            {activeTab === 'members' && (
-              <MembersView
-                trip={activeTrip}
-                members={activeMembers}
-                isAdmin={isTripAdmin}
-                isClosed={activeTrip.status === 'closed'}
-                todayDateKey={liveClock.todayDateKey}
-                liveDateTimeInput={liveClock.localDateTimeInput}
-                onSaveMember={handleSaveMember}
-                onDeleteMember={handleDeleteMember}
-              />
-            )}
+              {!isCloudMode && (
+                <div className="px-4 py-3 bg-white/90 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
+                  <span>
+                    Viewing <strong className="text-slate-900">{activeTrip?.name || 'Guest Sandbox'}</strong> (saved locally in this browser across refreshes). Sign in with Google to sync trips across devices and collaborate live.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSignIn}
+                    className="font-semibold ts-accent-text hover:underline whitespace-nowrap text-left sm:text-right ts-press"
+                  >
+                    Sign in to sync to Firestore →
+                  </button>
+                </div>
+              )}
 
-            {activeTab === 'settlement' && (
-              <SettlementView
-                trip={activeTrip}
-                totalSpendBase={analytics.totalSpend}
-                balances={analytics.balances}
-                settlements={analytics.settlements}
-                categoryTotals={analytics.categoryTotals}
-                dayTotals={analytics.dayTotals}
-                isAdmin={isTripAdmin}
-                displayCurrency={displayCurrency}
-                weatherTheme={weatherTheme}
-                customRates={liveRates}
-                onToggleTripStatus={handleToggleTripStatus}
-              />
-            )}
+              {cloudLoading && !activeTrip ? (
+                <div className="space-y-6 animate-pulse">
+                  <div className="h-56 bg-white border border-slate-200 rounded-2xl" />
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="h-24 bg-white border border-slate-200 rounded-xl" />
+                    <div className="h-24 bg-white border border-slate-200 rounded-xl" />
+                    <div className="h-24 bg-white border border-slate-200 rounded-xl" />
+                    <div className="h-24 bg-white border border-slate-200 rounded-xl" />
+                  </div>
+                </div>
+              ) : !activeTrip ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-4">
+                  <Compass className="w-10 h-10 ts-accent-text mx-auto" />
+                  <h2 className="text-xl font-semibold text-slate-900">Say hello to trips, with TripSplit</h2>
+                  <p className="text-sm text-slate-600 max-w-md mx-auto">
+                    Create a brand new multi-stop trip, join an existing group via code, or load the Rajasthan Trip demo.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode('opening')}
+                      className="px-4 py-2.5 text-sm font-semibold text-white ts-accent-bg ts-press rounded-lg"
+                    >
+                      Plan a New Trip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadDemoTrip}
+                      className="px-4 py-2.5 text-sm font-medium text-slate-800 bg-white border border-slate-200 hover:bg-slate-50 ts-press rounded-lg"
+                    >
+                      Load Rajasthan Demo Trip
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div key={`${activeTrip.id}-${activeTab}`} className="tab-panel-enter">
+                  {activeTab === 'overview' && (
+                    <OverviewView
+                      trip={activeTrip}
+                      members={activeMembers}
+                      stops={activeStops}
+                      totalSpendBase={analytics.totalSpend}
+                      balances={analytics.balances}
+                      settlements={analytics.settlements}
+                      displayCurrency={displayCurrency}
+                      nowMs={nowMs}
+                      activeTimeZone={activeTimeZone}
+                      weatherState={activeWeatherState}
+                      weatherTheme={weatherTheme}
+                      customRates={liveRates}
+                      onNavigate={setActiveTab}
+                      onUpdateMemberPreference={handleUpdateMemberPreference}
+                      onUpdateTripDestination={handleUpdateTripDestination}
+                      onRefreshWeather={() => setWeatherRetryTick((t) => t + 1)}
+                    />
+                  )}
+
+                  {activeTab === 'route' && (
+                    <RoutePlannerView
+                      trip={activeTrip}
+                      stops={activeStops}
+                      isClosed={activeTrip.status === 'closed'}
+                      nowMs={nowMs}
+                      activeTimeZone={activeTimeZone}
+                      weatherState={activeWeatherState}
+                      weatherTheme={weatherTheme}
+                      onSaveStops={handleSaveStops}
+                      onUpdateTripDates={handleUpdateTripDates}
+                      onUpdateTripDestination={handleUpdateTripDestination}
+                    />
+                  )}
+
+                  {activeTab === 'expenses' && (
+                    <ExpensesView
+                      trip={activeTrip}
+                      members={activeMembers}
+                      expenses={activeExpenses}
+                      isAdmin={isTripAdmin}
+                      isClosed={activeTrip.status === 'closed'}
+                      currentUid={user?.uid ?? localCurrentUid}
+                      displayCurrency={displayCurrency}
+                      todayDateKey={liveClock.todayDateKey}
+                      customRates={liveRates}
+                      onSaveExpense={handleSaveExpense}
+                      onDeleteExpense={handleDeleteExpense}
+                    />
+                  )}
+
+                  {activeTab === 'members' && (
+                    <MembersView
+                      trip={activeTrip}
+                      members={activeMembers}
+                      isAdmin={isTripAdmin}
+                      isClosed={activeTrip.status === 'closed'}
+                      todayDateKey={liveClock.todayDateKey}
+                      liveDateTimeInput={liveClock.localDateTimeInput}
+                      onSaveMember={handleSaveMember}
+                      onDeleteMember={handleDeleteMember}
+                    />
+                  )}
+
+                  {activeTab === 'settlement' && (
+                    <SettlementView
+                      trip={activeTrip}
+                      totalSpendBase={analytics.totalSpend}
+                      balances={analytics.balances}
+                      settlements={analytics.settlements}
+                      categoryTotals={analytics.categoryTotals}
+                      dayTotals={analytics.dayTotals}
+                      isAdmin={isTripAdmin}
+                      displayCurrency={displayCurrency}
+                      weatherTheme={weatherTheme}
+                      customRates={liveRates}
+                      onToggleTripStatus={handleToggleTripStatus}
+                    />
+                  )}
+                </div>
+              )}
+            </main>
           </div>
-        )}
-      </main>
 
-      <footer className="border-t ts-header-glass py-4 mb-14 md:mb-0">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>TripSplit — Deterministic multi-stop route &amp; expense settlement</span>
-          <span>All splits, FX conversions, and debt simplification run deterministically</span>
-        </div>
-      </footer>
+          <footer className="border-t ts-header-glass py-4 mb-14 md:mb-0">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+              <span>TripSplit — Deterministic multi-stop route &amp; expense settlement</span>
+              <span>All splits, FX conversions, and debt simplification run deterministically</span>
+            </div>
+          </footer>
+        </>
+      )}
 
       <CreateTripModal
         open={createTripOpen}

@@ -63,13 +63,13 @@ function formatLocalDateTime(date: Date): string {
 export function loadSandboxBundles(): TripBundle[] {
   try {
     const raw = localStorage.getItem(SANDBOX_STORAGE_KEY);
-    if (!raw) {
+    if (raw === null) {
       const initial = [buildRajasthanDemoBundle('demo_aman')];
       saveSandboxBundles(initial);
       return initial;
     }
     const parsed = JSON.parse(raw) as TripBundle[];
-    if (!Array.isArray(parsed) || parsed.length === 0) {
+    if (!Array.isArray(parsed)) {
       const initial = [buildRajasthanDemoBundle('demo_aman')];
       saveSandboxBundles(initial);
       return initial;
@@ -797,5 +797,44 @@ export async function fetchOneTimeTripCount(uid: string): Promise<number> {
     return snap.size;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function deleteTripInFirestore(trip: Trip): Promise<void> {
+  const tripPath = `trips/${trip.id}`;
+  try {
+    // Delete subcollections BEFORE deleting the parent trip doc so firestore.rules
+    // isTripOwner(tripId) checks continue to resolve while removing child documents.
+    const subcollections = ['members', 'stops', 'expenses'] as const;
+    const refsToDelete = [];
+
+    for (const sub of subcollections) {
+      const snap = await getDocs(collection(db, `trips/${trip.id}/${sub}`));
+      for (const d of snap.docs) {
+        refsToDelete.push(d.ref);
+      }
+    }
+
+    const CHUNK_SIZE = 400;
+    for (let i = 0; i < refsToDelete.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db);
+      for (const ref of refsToDelete.slice(i, i + CHUNK_SIZE)) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+
+    const finalBatch = writeBatch(db);
+    if (trip.joinCode) {
+      const inviteRef = doc(db, 'tripInvites', trip.joinCode);
+      const inviteSnap = await getDoc(inviteRef);
+      if (inviteSnap.exists()) {
+        finalBatch.delete(inviteRef);
+      }
+    }
+    finalBatch.delete(doc(db, 'trips', trip.id));
+    await finalBatch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, tripPath);
   }
 }
