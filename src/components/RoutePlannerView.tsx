@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -97,6 +97,24 @@ export function RoutePlannerView({
   const [subTab, setSubTab] = useState<RouteSubTab>('stops');
   const [selectedMapStopId, setSelectedMapStopId] = useState<string | null>(null);
   const [legMetrics, setLegMetrics] = useState<OsmRouteLegMetric[]>([]);
+  const handleLegMetricsChange = useCallback((nextMetrics: OsmRouteLegMetric[]) => {
+    setLegMetrics((prev) => {
+      if (
+        prev.length === nextMetrics.length &&
+        prev.every(
+          (p, idx) =>
+            p.fromStopId === nextMetrics[idx].fromStopId &&
+            p.toStopId === nextMetrics[idx].toStopId &&
+            p.distanceKm === nextMetrics[idx].distanceKm &&
+            p.durationMinutes === nextMetrics[idx].durationMinutes &&
+            p.mode === nextMetrics[idx].mode
+        )
+      ) {
+        return prev;
+      }
+      return nextMetrics;
+    });
+  }, []);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStopId, setEditingStopId] = useState<string | null>(null);
   const [insertAfterIndex, setInsertAfterIndex] = useState<number | null>(null);
@@ -552,7 +570,7 @@ export function RoutePlannerView({
             weatherTheme={weatherTheme}
             selectedStopId={selectedMapStopId}
             onSelectStop={setSelectedMapStopId}
-            onLegMetricsChange={setLegMetrics}
+            onLegMetricsChange={handleLegMetricsChange}
           />
 
           {/* Plain-Text Route Corridor & Stop Overview */}

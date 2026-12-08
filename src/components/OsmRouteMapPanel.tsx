@@ -321,6 +321,7 @@ export function OsmRouteMapPanel({
   onSelectStopRef.current = onSelectStop;
   const onLegMetricsChangeRef = useRef(onLegMetricsChange);
   onLegMetricsChangeRef.current = onLegMetricsChange;
+  const lastEmittedMetricsKeyRef = useRef<string>('');
 
   const [loading, setLoading] = useState(false);
   const [resolvedPoints, setResolvedPoints] = useState<ResolvedPoint[]>([]);
@@ -346,9 +347,11 @@ export function OsmRouteMapPanel({
   const sortedStopsRef = useRef(sortedStops);
   sortedStopsRef.current = sortedStops;
 
+  const hasStops = sortedStops.length > 0;
+
   // Initialize Leaflet map instance once when stops > 0 and host mounts
   useEffect(() => {
-    if (!mapHostRef.current || mapRef.current) return;
+    if (!hasStops || !mapHostRef.current || mapRef.current) return;
 
     const map = L.map(mapHostRef.current, {
       center: [26.9124, 75.7873],
@@ -373,7 +376,7 @@ export function OsmRouteMapPanel({
       markerMapRef.current.clear();
       boundsRef.current = null;
     };
-  }, [sortedStops.length > 0]);
+  }, [hasStops]);
 
   // Resolve stop coordinates & OSRM road route legs only when stops signature changes
   useEffect(() => {
@@ -382,7 +385,10 @@ export function OsmRouteMapPanel({
       setResolvedPoints([]);
       setLegGeometries([]);
       setUnresolvedStops([]);
-      onLegMetricsChangeRef.current?.([]);
+      if (lastEmittedMetricsKeyRef.current !== '') {
+        lastEmittedMetricsKeyRef.current = '';
+        onLegMetricsChangeRef.current?.([]);
+      }
       return;
     }
 
@@ -431,7 +437,17 @@ export function OsmRouteMapPanel({
         if (controller.signal.aborted) return;
 
         setLegGeometries(resolvedLegs);
-        onLegMetricsChangeRef.current?.(resolvedLegs.map((l) => l.metric));
+        const nextMetrics = resolvedLegs.map((l) => l.metric);
+        const metricsKey = nextMetrics
+          .map(
+            (m) =>
+              `${m.fromStopId}->${m.toStopId}:${m.distanceKm.toFixed(2)}:${m.durationMinutes}:${m.mode}`
+          )
+          .join('|');
+        if (lastEmittedMetricsKeyRef.current !== metricsKey) {
+          lastEmittedMetricsKeyRef.current = metricsKey;
+          onLegMetricsChangeRef.current?.(nextMetrics);
+        }
       } catch (err) {
         if (!controller.signal.aborted) {
           console.error('OpenStreetMap route resolution error:', err);

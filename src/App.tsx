@@ -67,6 +67,10 @@ const SANDBOX_ACTIVE_TRIP_KEY = 'tripsplit_active_sandbox_trip_v1';
 const CLOUD_ACTIVE_TRIP_KEY = 'tripsplit_active_cloud_trip_v1';
 const ACTIVE_TAB_KEY = 'tripsplit_active_tab_v1';
 
+const EMPTY_MEMBERS: TripMember[] = [];
+const EMPTY_STOPS: TripStop[] = [];
+const EMPTY_EXPENSES: TripExpense[] = [];
+
 function readStoredString(key: string, fallback = ''): string {
   try {
     return localStorage.getItem(key) || fallback;
@@ -323,19 +327,19 @@ export default function App() {
   const activeMembers = useMemo(() => {
     if (isCloudMode) return cloudMembers;
     const found = sandboxBundles.find((b) => b.trip.id === activeTrip?.id);
-    return found?.members ?? [];
+    return found?.members ?? EMPTY_MEMBERS;
   }, [isCloudMode, cloudMembers, sandboxBundles, activeTrip?.id]);
 
   const activeStops = useMemo(() => {
     if (isCloudMode) return cloudStops;
     const found = sandboxBundles.find((b) => b.trip.id === activeTrip?.id);
-    return found?.stops ?? [];
+    return found?.stops ?? EMPTY_STOPS;
   }, [isCloudMode, cloudStops, sandboxBundles, activeTrip?.id]);
 
   const activeExpenses = useMemo(() => {
     if (isCloudMode) return cloudExpenses;
     const found = sandboxBundles.find((b) => b.trip.id === activeTrip?.id);
-    return found?.expenses ?? [];
+    return found?.expenses ?? EMPTY_EXPENSES;
   }, [isCloudMode, cloudExpenses, sandboxBundles, activeTrip?.id]);
 
   // Sync displayCurrency default when switching trips

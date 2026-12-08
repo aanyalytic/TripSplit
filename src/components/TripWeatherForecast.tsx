@@ -66,6 +66,8 @@ function WeatherGlyph({
   return <Sun className="w-7 h-7 text-amber-500 shrink-0" />;
 }
 
+const EMPTY_WEATHER_DAYS: TripDayWeatherEntry[] = [];
+
 export function TripWeatherForecast({
   weatherState,
   todayDateKey,
@@ -74,11 +76,11 @@ export function TripWeatherForecast({
   const [unit, setUnit] = useState<'C' | 'F'>('C');
   const [selectedDayKey, setSelectedDayKey] = useState<string | null>(null);
 
-  const days: TripDayWeatherEntry[] = weatherState?.days ?? [];
+  const days: TripDayWeatherEntry[] = weatherState?.days ?? EMPTY_WEATHER_DAYS;
 
   useEffect(() => {
     if (days.length === 0) {
-      setSelectedDayKey(null);
+      setSelectedDayKey((prev) => (prev === null ? prev : null));
       return;
     }
     const preferred =

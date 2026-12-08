@@ -43,9 +43,7 @@ export function TripWeatherLoader({
   onStateChange,
 }: TripWeatherLoaderProps) {
   const onStateChangeRef = useRef(onStateChange);
-  useEffect(() => {
-    onStateChangeRef.current = onStateChange;
-  });
+  onStateChangeRef.current = onStateChange;
 
   const dayPlans = useMemo(() => buildTripDayWeatherPlans(trip, stops), [trip, stops]);
   const scheduleKey = useMemo(
@@ -54,21 +52,30 @@ export function TripWeatherLoader({
     [trip.id, dayPlans, retryTick]
   );
 
+  const dayPlansRef = useRef(dayPlans);
+  dayPlansRef.current = dayPlans;
+  const tripIdRef = useRef(trip.id);
+  tripIdRef.current = trip.id;
+
   const lastCompletedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (dayPlans.length === 0) {
+    if (lastCompletedKeyRef.current === scheduleKey) {
+      return;
+    }
+
+    const plans = dayPlansRef.current;
+    const currentTripId = tripIdRef.current;
+
+    if (plans.length === 0) {
+      lastCompletedKeyRef.current = scheduleKey;
       onStateChangeRef.current({
-        tripId: trip.id,
+        tripId: currentTripId,
         loading: false,
         error: null,
         days: [],
         byDate: {},
       });
-      return;
-    }
-
-    if (lastCompletedKeyRef.current === scheduleKey && retryTick === 0) {
       return;
     }
 
@@ -79,10 +86,10 @@ export function TripWeatherLoader({
     }
 
     onStateChangeRef.current({
-      tripId: trip.id,
+      tripId: currentTripId,
       loading: true,
       error: null,
-      days: dayPlans.map((p) => ({
+      days: plans.map((p) => ({
         ...p,
         forecast: null,
         resolvedLocationLabel: p.shortLocation,
@@ -93,7 +100,7 @@ export function TripWeatherLoader({
     const loadAllDays = async () => {
       try {
         const uniqueLocations = Array.from(
-          new Set(dayPlans.map((p) => p.locationQuery.trim()).filter(Boolean))
+          new Set(plans.map((p) => p.locationQuery.trim()).filter(Boolean))
         );
         const resolvedCoords = new Map<string, CoordEntry>();
 
@@ -147,7 +154,7 @@ export function TripWeatherLoader({
 
         if (cancelled) return;
 
-        const days: TripDayWeatherEntry[] = dayPlans.map((plan) => {
+        const days: TripDayWeatherEntry[] = plans.map((plan) => {
           const coord = resolvedCoords.get(plan.locationQuery.trim());
           const locForecasts = forecastsByLocation.get(plan.locationQuery.trim());
           const forecast = locForecasts?.[plan.dateKey] ?? null;
@@ -165,7 +172,7 @@ export function TripWeatherLoader({
 
         lastCompletedKeyRef.current = scheduleKey;
         onStateChangeRef.current({
-          tripId: trip.id,
+          tripId: currentTripId,
           loading: false,
           error: null,
           days,
@@ -175,13 +182,13 @@ export function TripWeatherLoader({
         if (cancelled) return;
         lastCompletedKeyRef.current = scheduleKey;
         onStateChangeRef.current({
-          tripId: trip.id,
+          tripId: currentTripId,
           loading: false,
           error:
             err instanceof Error
               ? err.message
               : 'Unable to load weather forecast for this itinerary.',
-          days: dayPlans.map((p) => ({
+          days: plans.map((p) => ({
             ...p,
             forecast: null,
             resolvedLocationLabel: p.shortLocation,
@@ -196,7 +203,7 @@ export function TripWeatherLoader({
     return () => {
       cancelled = true;
     };
-  }, [scheduleKey, trip.id, dayPlans, retryTick]);
+  }, [scheduleKey, retryTick]);
 
   return null;
 }
