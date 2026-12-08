@@ -68,6 +68,27 @@ import { SettlementView } from './components/SettlementView';
 import { CreateTripModal, JoinTripModal } from './components/TripModals';
 import { TripWeatherLoader, TripWeatherState } from './components/TripWeatherLoader';
 
+const SANDBOX_ACTIVE_TRIP_KEY = 'tripsplit_active_sandbox_trip_v1';
+const CLOUD_ACTIVE_TRIP_KEY = 'tripsplit_active_cloud_trip_v1';
+const ACTIVE_TAB_KEY = 'tripsplit_active_tab_v1';
+
+function readStoredString(key: string, fallback = ''): string {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStoredString(key: string, value: string): void {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function ThemeAtmosphereIcon({ themeId }: { themeId: WeatherThemeId }) {
   switch (themeId) {
     case 'sunny':
@@ -95,22 +116,34 @@ export default function App() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [activeTimeZone, setActiveTimeZone] = useState<string>(() => getBrowserTimeZone());
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    const saved = readStoredString(ACTIVE_TAB_KEY, 'overview');
+    return ['overview', 'route', 'expenses', 'members', 'settlement'].includes(saved)
+      ? (saved as ActiveTab)
+      : 'overview';
+  });
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Cloud Firestore state (when signed in)
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudTrips, setCloudTrips] = useState<Trip[]>([]);
-  const [activeCloudTripId, setActiveCloudTripId] = useState<string>('');
+  const [activeCloudTripId, setActiveCloudTripId] = useState<string>(() =>
+    readStoredString(CLOUD_ACTIVE_TRIP_KEY, '')
+  );
   const [cloudMembers, setCloudMembers] = useState<TripMember[]>([]);
   const [cloudStops, setCloudStops] = useState<TripStop[]>([]);
   const [cloudExpenses, setCloudExpenses] = useState<TripExpense[]>([]);
 
   // Local Sandbox state (immediate evaluator access before sign-in)
   const [sandboxBundles, setSandboxBundles] = useState<TripBundle[]>(() => loadSandboxBundles());
-  const [activeSandboxTripId, setActiveSandboxTripId] = useState<string>(
-    () => loadSandboxBundles()[0]?.trip.id ?? ''
-  );
+  const [activeSandboxTripId, setActiveSandboxTripId] = useState<string>(() => {
+    const bundles = loadSandboxBundles();
+    const savedId = readStoredString(SANDBOX_ACTIVE_TRIP_KEY, '');
+    if (savedId && bundles.some((b) => b.trip.id === savedId)) {
+      return savedId;
+    }
+    return bundles[0]?.trip.id ?? '';
+  });
 
   // Currency display override (defaults to active trip baseCurrency)
   const [displayCurrency, setDisplayCurrency] = useState<string>('INR');
@@ -230,6 +263,22 @@ export default function App() {
     };
   }, [authReady, user?.uid]);
 
+  useEffect(() => {
+    writeStoredString(ACTIVE_TAB_KEY, activeTab);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeSandboxTripId) {
+      writeStoredString(SANDBOX_ACTIVE_TRIP_KEY, activeSandboxTripId);
+    }
+  }, [activeSandboxTripId]);
+
+  useEffect(() => {
+    if (activeCloudTripId) {
+      writeStoredString(CLOUD_ACTIVE_TRIP_KEY, activeCloudTripId);
+    }
+  }, [activeCloudTripId]);
+
   // Subscribe to user trips when authenticated
   useEffect(() => {
     if (!authReady || !user) {
@@ -244,6 +293,8 @@ export default function App() {
         setCloudLoading(false);
         setActiveCloudTripId((prev) => {
           if (prev && trips.some((t) => t.id === prev)) return prev;
+          const stored = readStoredString(CLOUD_ACTIVE_TRIP_KEY, '');
+          if (stored && trips.some((t) => t.id === stored)) return stored;
           return trips[0]?.id ?? '';
         });
       },
@@ -876,7 +927,7 @@ export default function App() {
         {!isCloudMode && (
           <div className="px-4 py-3 bg-white/90 border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600">
             <span>
-              Viewing <strong className="text-slate-900">{activeTrip?.name || 'Guest Sandbox'}</strong> (saved locally). Sign in with Google to sync trips and collaborate live.
+              Viewing <strong className="text-slate-900">{activeTrip?.name || 'Guest Sandbox'}</strong> (saved locally in this browser across refreshes). Sign in with Google to sync trips across devices and collaborate live.
             </span>
             <button
               type="button"

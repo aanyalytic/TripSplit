@@ -111,8 +111,11 @@ export function RoutePlannerView({
   const [datesFeedback, setDatesFeedback] = useState<string | null>(null);
 
   const [tripDestInput, setTripDestInput] = useState(trip.destination);
+  const [tripDestValid, setTripDestValid] = useState(true);
   const [savingDest, setSavingDest] = useState(false);
   const [destFeedback, setDestFeedback] = useState<string | null>(null);
+  const [stopLocationValid, setStopLocationValid] = useState(false);
+  const [editingInitialLocation, setEditingInitialLocation] = useState('');
 
   useEffect(() => {
     setTripStartInput(trip.startDate);
@@ -121,6 +124,7 @@ export function RoutePlannerView({
 
   useEffect(() => {
     setTripDestInput(trip.destination);
+    setTripDestValid(true);
   }, [trip.id, trip.destination]);
 
   const [draft, setDraft] = useState<StopDraft>({
@@ -158,6 +162,8 @@ export function RoutePlannerView({
         : '';
 
     setEditingStopId(null);
+    setEditingInitialLocation('');
+    setStopLocationValid(false);
     setInsertAfterIndex(afterIdx);
     setErrorMsg(null);
     setDraft({
@@ -175,6 +181,8 @@ export function RoutePlannerView({
 
   const openEditStop = (stop: TripStop) => {
     setEditingStopId(stop.id);
+    setEditingInitialLocation(stop.location);
+    setStopLocationValid(Boolean(stop.location.trim()));
     setInsertAfterIndex(null);
     setErrorMsg(null);
     setDraft({
@@ -194,6 +202,10 @@ export function RoutePlannerView({
     e.preventDefault();
     if (!draft.name.trim() || !draft.location.trim()) {
       setErrorMsg('Please enter both a stop name and location.');
+      return;
+    }
+    if (!stopLocationValid) {
+      setErrorMsg('Please choose a real-world location for this stop from the dropdown list.');
       return;
     }
     if (Date.parse(draft.departureTime) < Date.parse(draft.arrivalTime)) {
@@ -498,18 +510,20 @@ export function RoutePlannerView({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:min-w-[340px]">
+              <div className="flex flex-wrap items-start gap-2 sm:min-w-[340px]">
                 <LocationAutocompleteInput
                   id="route-final-destination"
                   maxLength={120}
                   disabled={isClosed || savingDest}
-                  placeholder="Enter new final destination..."
+                  initialVerifiedValue={trip.destination}
+                  placeholder="Type a city or place..."
                   value={tripDestInput}
                   onChange={(val) => {
                     setTripDestInput(val);
                     setDestFeedback(null);
                   }}
-                  className="w-full flex-1 min-w-[210px] px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 disabled:opacity-60 ts-input"
+                  onValidityChange={setTripDestValid}
+                  className="w-full min-w-[210px] px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 disabled:opacity-60 ts-input"
                 />
                 <button
                   type="submit"
@@ -517,9 +531,10 @@ export function RoutePlannerView({
                     isClosed ||
                     savingDest ||
                     !tripDestInput.trim() ||
+                    !tripDestValid ||
                     tripDestInput.trim() === trip.destination
                   }
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white ts-accent-bg ts-press disabled:opacity-45 rounded-lg min-h-[36px] shrink-0"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-white ts-accent-bg ts-press disabled:opacity-45 rounded-lg min-h-[34px] shrink-0"
                 >
                   {savingDest ? 'Saving...' : 'Update Destination'}
                 </button>
@@ -873,15 +888,22 @@ export function RoutePlannerView({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Location (City / Address Worldwide)
+                  Location (Verified Worldwide Place)
                 </label>
-                <input
-                  type="text"
-                  required
+                <LocationAutocompleteInput
                   maxLength={160}
-                  placeholder="e.g., Jaipur, Rajasthan, India or Zurich, Switzerland"
+                  initialVerifiedValue={editingInitialLocation}
+                  placeholder="Type city, landmark, hotel, or place..."
                   value={draft.location}
-                  onChange={(e) => setDraft({ ...draft, location: e.target.value })}
+                  onChange={(location) => setDraft((prev) => ({ ...prev, location }))}
+                  onSelectLocation={(opt) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      location: opt.label.slice(0, 160),
+                      name: prev.name.trim() ? prev.name : opt.name.slice(0, 120),
+                    }))
+                  }
+                  onValidityChange={setStopLocationValid}
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
                 />
               </div>

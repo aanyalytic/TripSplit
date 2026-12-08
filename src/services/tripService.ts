@@ -244,9 +244,11 @@ export function subscribeUserTrips(
   return onSnapshot(
     q,
     (snapshot) => {
-      const list: Trip[] = snapshot.docs.map((d) => {
+      const withTime = snapshot.docs.map((d) => {
         const data = d.data();
-        return {
+        const createdMs =
+          typeof data.createdAt?.toMillis === 'function' ? data.createdAt.toMillis() : 0;
+        const trip: Trip = {
           id: d.id,
           name: data.name,
           origin: data.origin,
@@ -259,8 +261,10 @@ export function subscribeUserTrips(
           ownerId: data.ownerId,
           memberUids: data.memberUids || [],
         };
+        return { trip, createdMs };
       });
-      onData(list);
+      withTime.sort((a, b) => b.createdMs - a.createdMs);
+      onData(withTime.map((x) => x.trip));
     },
     (error) => {
       try {

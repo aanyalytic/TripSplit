@@ -92,11 +92,13 @@ export function OverviewView({
   const [subTab, setSubTab] = useState<OverviewSubTab>('pulse');
   const [editingDestination, setEditingDestination] = useState(false);
   const [destinationDraft, setDestinationDraft] = useState(trip.destination);
+  const [destInputValid, setDestInputValid] = useState(true);
   const [savingDestination, setSavingDestination] = useState(false);
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
 
   useEffect(() => {
     setDestinationDraft(trip.destination);
+    setDestInputValid(true);
     setEditingDestination(false);
   }, [trip.id, trip.destination]);
 
@@ -187,7 +189,7 @@ export function OverviewView({
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const clean = destinationDraft.trim();
-                  if (!clean || savingDestination) return;
+                  if (!clean || !destInputValid || savingDestination) return;
                   if (clean === trip.destination) {
                     setEditingDestination(false);
                     return;
@@ -200,23 +202,25 @@ export function OverviewView({
                     setSavingDestination(false);
                   }
                 }}
-                className="flex flex-wrap items-center gap-2 p-2.5 bg-white/90 border border-slate-200 rounded-xl max-w-xl"
+                className="flex flex-wrap items-start gap-2 p-2.5 bg-white/90 border border-slate-200 rounded-xl max-w-xl"
               >
-                <label htmlFor="overview-dest-input" className="text-xs font-medium text-slate-700 shrink-0">
+                <label htmlFor="overview-dest-input" className="text-xs font-medium text-slate-700 shrink-0 pt-1.5">
                   Final Destination:
                 </label>
                 <LocationAutocompleteInput
                   id="overview-dest-input"
                   maxLength={120}
                   disabled={savingDestination}
-                  placeholder="Enter new final destination..."
+                  initialVerifiedValue={trip.destination}
+                  placeholder="Type a city or place..."
                   value={destinationDraft}
                   onChange={setDestinationDraft}
-                  className="w-full flex-1 min-w-[200px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white ts-input"
+                  onValidityChange={setDestInputValid}
+                  className="w-full min-w-[200px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white ts-input"
                 />
                 <button
                   type="submit"
-                  disabled={savingDestination || !destinationDraft.trim()}
+                  disabled={savingDestination || !destinationDraft.trim() || !destInputValid}
                   className="px-3 py-1.5 text-xs font-semibold text-white ts-accent-bg ts-press disabled:opacity-50 rounded-lg"
                 >
                   {savingDestination ? 'Saving...' : 'Save'}

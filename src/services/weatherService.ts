@@ -1,3 +1,5 @@
+import { searchWorldLocations } from './locationService';
+
 export type WeatherProviderSource = 'open-meteo';
 
 export interface DailyForecastRecord {
@@ -92,7 +94,7 @@ function buildGeocodingCandidates(query: string): string[] {
 
 /**
  * Resolves a human-readable location string (city, address, or landmark) to coordinates
- * using the keyless Open-Meteo Geocoding API.
+ * using Open-Meteo Geocoding with Photon fallback for landmarks and venues.
  */
 export async function geocodeLocationOpenMeteo(
   locationQuery: string
@@ -129,6 +131,20 @@ export async function geocodeLocationOpenMeteo(
         resolvedLabel: label,
       };
     }
+  }
+
+  try {
+    const fallbackMatches = await searchWorldLocations(locationQuery);
+    const top = fallbackMatches[0];
+    if (top) {
+      return {
+        latitude: top.latitude,
+        longitude: top.longitude,
+        resolvedLabel: top.country ? `${top.name}, ${top.country}` : top.name,
+      };
+    }
+  } catch {
+    // Ignore fallback error
   }
 
   return null;

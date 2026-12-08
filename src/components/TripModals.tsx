@@ -31,7 +31,9 @@ export function CreateTripModal({
   const [name, setName] = useState('');
   const [adminName, setAdminName] = useState(defaultAdminName);
   const [origin, setOrigin] = useState('');
+  const [originValid, setOriginValid] = useState(false);
   const [destination, setDestination] = useState('');
+  const [destinationValid, setDestinationValid] = useState(false);
   const [startDate, setStartDate] = useState('2026-12-20');
   const [endDate, setEndDate] = useState('2026-12-25');
   const [baseCurrency, setBaseCurrency] = useState('INR');
@@ -56,6 +58,10 @@ export function CreateTripModal({
     }
     if (!name.trim() || !origin.trim() || !destination.trim()) {
       setError('Trip name, origin, and destination are required.');
+      return;
+    }
+    if (!originValid || !destinationValid) {
+      setError('Please select valid real-world locations for both Origin and Destination from the dropdown list.');
       return;
     }
     if (endDate < startDate) {
@@ -167,27 +173,29 @@ export function CreateTripModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="create-trip-origin" className="block text-xs font-medium text-slate-700 mb-1">
-                Origin (Worldwide)
+                Origin (Verified Worldwide Place)
               </label>
               <LocationAutocompleteInput
                 id="create-trip-origin"
                 maxLength={120}
-                placeholder="e.g., London, UK"
+                placeholder="Type city or place (e.g., London)..."
                 value={origin}
                 onChange={setOrigin}
+                onValidityChange={setOriginValid}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
               />
             </div>
             <div>
               <label htmlFor="create-trip-destination" className="block text-xs font-medium text-slate-700 mb-1">
-                Destination (Worldwide)
+                Destination (Verified Worldwide Place)
               </label>
               <LocationAutocompleteInput
                 id="create-trip-destination"
                 maxLength={120}
-                placeholder="e.g., Zurich, Switzerland"
+                placeholder="Type city or place (e.g., Zurich)..."
                 value={destination}
                 onChange={setDestination}
+                onValidityChange={setDestinationValid}
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg ts-input"
               />
             </div>
